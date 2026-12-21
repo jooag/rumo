@@ -43,3 +43,6 @@ next-env.d.ts
 
 # case brief (confidential, not for the repo)
 CaseTecnico_*.pdf
+
+# Claude Code local settings
+.claude/settings.local.json

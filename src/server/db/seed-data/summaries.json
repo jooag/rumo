@@ -1,0 +1,471 @@
+{
+  "agentes-de-ia-e-uso-de-ferramentas/1/1": {
+    "title": "O que é um agente (e o que não é)",
+    "hash": "3ac809457e6775a9a7854160d25f377905b15c82fda7fec2e191ed2e6eca06a9",
+    "summary": "Esta aula define o conceito operacional de um agente de IA, diferenciando-o de workflows tradicionais onde o código controla o fluxo. O aluno aprende a identificar o espectro de autonomia e os três componentes essenciais que formam um agente.\n\nTópicos: Definição de agente de IA; Workflow; Encadeamento de prompts; Roteamento; Paralelização; Espectro de autonomia; Modelo; Ferramentas; Loop de controle; Memória; Exemplo concreto de investigação de pedido.",
+    "model": "gemini-flash-lite-latest",
+    "generatedAt": "2026-12-20T23:50:05.187Z"
+  },
+  "agentes-de-ia-e-uso-de-ferramentas/1/2": {
+    "title": "Tool calling: como o modelo chama ferramentas",
+    "hash": "2a4d3a34a3db762d9c37f5181034eb01bbdd5c108d31cb8edef62f0ab2156a1d",
+    "summary": "Esta aula explica o mecanismo de tool calling, detalhando como um LLM solicita a execução de funções externas enquanto o código do desenvolvedor realiza a chamada real. O aluno aprende o fluxo em quatro etapas, os modos de escolha, o tratamento de chamadas paralelas e a importância da validação de argumentos.\n\nTópicos: Tool calling; Function calling; Declaração; Decisão; Execução; Retorno; JSON Schema; Modos de escolha; Chamadas paralelas; Validação de argumentos; Saída estruturada.",
+    "model": "gemini-flash-lite-latest",
+    "generatedAt": "2026-12-20T23:50:09.949Z"
+  },
+  "agentes-de-ia-e-uso-de-ferramentas/1/3": {
+    "title": "O loop do agente e suas condições de parada",
+    "hash": "77fbdb3c18eac6ba668ca001e9e786e82e9634b6613805d888854c773b89e726",
+    "summary": "Nesta aula, você aprende a estruturar o loop de um agente baseado no padrão ReAct, compreendendo o ciclo de pensar, agir e observar. O conteúdo aborda as principais condições de parada necessárias para evitar loops infinitos e custos descontrolados, além de técnicas de planejamento e registro de traces para depuração.\n\nTópicos: Padrão ReAct (Reason + Act); Ciclo pensar, agir e observar; Função rodar_agente e pseudocódigo; Parada natural e parada forçada; Limite de iterações (ex.: 10 a 25 passos); Orçamento de tokens ou custo; Timeout total e timeout por ferramenta (ex.: 30 segundos); Ferramenta de finalização (ex.: 'concluir_tarefa'); Detecção de repetição (mesma chamada 3 vezes); Padrão plan-and-execute; Deriva do objetivo original; Rastro (trace) completo por iteração.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:51:49.124Z"
+  },
+  "agentes-de-ia-e-uso-de-ferramentas/2/1": {
+    "title": "Projetando boas interfaces de ferramentas",
+    "hash": "5339fba40b4189c5670098404647608255bbff1237aa7aeaa92d2e2b60946db0",
+    "summary": "Nesta aula, você aprende a projetar interfaces de ferramentas eficientes para agentes, tratando-as como se fossem usadas por um desenvolvedor júnior que só lê documentação. São apresentados seis princípios práticos de design que cobrem desde nomes autoexplicativos e parâmetros à prova de erros até a redução do consumo de tokens e a separação entre leitura e escrita. O conteúdo também aborda a análise de traces para refinar ferramentas antes de levá-las à produção.\n\nTópicos: Regra mental do desenvolvedor júnior inteligente; Nomes e descrições autoexplicativos; Formato ISO 8601 (AAAA-MM-DD); Ferramentas de alto nível vs. APIs cruas; Princípio poka-yoke (à prova de erros); Uso de enums e identificadores estáveis; Respostas enxutas, paginação e consumo de tokens; Erros que ensinam; Somente leitura; Escrita reversível; Escrita irreversível; Políticas de human-in-the-loop; Análise de traces de execução.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:51:53.171Z"
+  },
+  "agentes-de-ia-e-uso-de-ferramentas/2/2": {
+    "title": "Memória e gerenciamento de contexto",
+    "hash": "c8d337c4b1b44a0c720b2062af5070e9328d2071c980d0b895cdb5e18b6ffe21",
+    "summary": "Nesta aula, você aprende por que o contexto em LLMs é um recurso escasso devido a limites rígidos, custos, latência e degradação de atenção. São apresentados os diferentes tipos de memória em agentes e as principais técnicas para gerenciar e compactar o histórico de mensagens. Você também descobre como utilizar subagentes e estruturar o prompt para aproveitar o cache de prefixo.\n\nTópicos: Janela de contexto; Lost in the middle; Memória de curto prazo; Memória de trabalho / rascunho; Memória de longo prazo; Janela deslizante; Sumarização (compactação); Limpeza de resultados de ferramentas; Bloco de notas (scratchpad); Recuperação sob demanda (just-in-time context); Subagentes para isolar contexto; Cache de prompt.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:51:58.237Z"
+  },
+  "agentes-de-ia-e-uso-de-ferramentas/2/3": {
+    "title": "Quando NÃO construir um agente",
+    "hash": "d397d571e2507f76866354bcebe5a217708bc8e4de73474570fa636f25f10daf",
+    "summary": "Esta aula aborda os custos operacionais e os riscos associados ao uso de agentes de IA, ensinando a avaliar quando optar por soluções mais simples. O aluno aprende a identificar os sinais de quando não usar agentes, quando eles realmente fazem sentido e como percorrer uma escada de complexidade baseada em avaliações concretas.\n\nTópicos: Custos de um agente (latência, dinheiro, imprevisibilidade, teste e risco); Crescimento de custo quadrático por reenvio de histórico; Sinais de que NÃO precisa de um agente; Sinais de que um agente faz sentido; Feedback objetivo e sinais de verificação; A escada de complexidade; Prompt único com few-shot; Prompt + recuperação; Workflow com etapas fixas (encadeamento, roteamento, paralelização); Padrão avaliador-otimizador; Agente com ferramentas e loop aberto; Exemplo de política de trocas (agente vs. workflow).",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:52:03.465Z"
+  },
+  "agentes-de-ia-e-uso-de-ferramentas/3/1": {
+    "title": "Modos de falha comuns em agentes",
+    "hash": "d7e55ce844c3ec5d3a5c41068952c92f88bf0b27cce7d2e66ea1b6416e183fd9",
+    "summary": "Esta aula aborda os principais modos de falha comuns em agentes de IA, explicando como os erros se propagam e acumulam ao longo de múltiplos passos. O aluno aprende a identificar sinais nos traces para cada tipo de falha e a aplicar mitigações e defesas práticas para aumentar a robustez dos sistemas.\n\nTópicos: Propagação e acúmulo de erros; Loops e repetição; Alucinação de ferramentas ou argumentos; Deriva de objetivo (goal drift); Encerramento prematuro; Uso excessivo de ferramentas; Ações destrutivas não intencionais; Prompt injection indireto; Falhas silenciosas de ferramenta; Princípio do menor privilégio; Ambientes isolados (sandbox) e modo simulação (dry run); Leitura de traces.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:52:08.361Z"
+  },
+  "agentes-de-ia-e-uso-de-ferramentas/3/2": {
+    "title": "Human-in-the-loop: quando e como envolver pessoas",
+    "hash": "a5ea40a3a756572b03401ff7560ca421316f19ab31dca689543a879e82a317a4",
+    "summary": "Nesta aula, você aprende o conceito e a aplicação do padrão Human-in-the-loop (HITL), descobrindo em quais momentos pausar a execução do agente para aprovar ações, esclarecer ambiguidades ou revisar resultados. A aula ensina a usar a matriz de impacto e reversibilidade para tomar decisões de automação e apresenta a implementação prática da suspensão e retomada de loops.\n\nTópicos: Definição de Human-in-the-loop (HITL); Aprovação (gate); Esclarecimento; Revisão posterior (human-on-the-loop); Matriz de impacto e reversibilidade; Ações que exigem aprovação; Implementação de suspensão e retomada (salvar_estado e carregar_estado); Persistência de estado em banco; Devolução de motivo de rejeição ao modelo; Fadiga de aprovação; Taxa de rejeição; Critérios de escalonamento.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:52:13.357Z"
+  },
+  "avaliacao-de-llms-em-producao/1/1": {
+    "title": "Por que avaliações (evals) são indispensáveis",
+    "hash": "b5b76029628dd18305efba38b322200a6235d34c96a972e430a6f88037a7edce",
+    "summary": "Nesta aula introdutória, você aprende o que são evals e por que elas são a principal defesa contra regressões em sistemas baseados em LLMs. A aula explica as três partes de uma avaliação, critica o anti-padrão do vibe check e apresenta o ciclo de eval-driven development para garantir melhorias seguras.\n\nTópicos: Regressão; Definição de eval; Conjunto de dados (eval set); Executor; Avaliador (grader); Não determinismo e temperatura; Efeitos à distância; Anti-padrão do vibe check; Eval-driven development; Ciclo de melhoria contínua; LLM juiz; Métrica de groundedness.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:52:17.784Z"
+  },
+  "avaliacao-de-llms-em-producao/1/2": {
+    "title": "Construindo um eval set",
+    "hash": "7be1e2c303391ffa42d71cc60d6880247e5ffe0ca5840f1477b93d7c7a582327",
+    "summary": "Nesta aula, o aluno aprende a construir e estruturar um eval set, o ativo mais valioso no processo de avaliação de sistemas como um tutor de cursos. O conteúdo detalha o dimensionamento do conjunto de testes, suas categorias fundamentais e fontes para obtenção de casos. Além disso, são apresentadas boas práticas de versionamento, estruturação de dados e manutenção de um conjunto held-out para evitar overfitting.\n\nTópicos: eval set; golden questions (perguntas de referência); casos-limite (edge cases); casos de recusa (negativos); casos adversariais; regressões históricas; tutor de cursos; 20 a 50 casos; 100 a 300 casos; held-out; overfitting ao eval set; geração sintética.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:52:22.974Z"
+  },
+  "avaliacao-de-llms-em-producao/1/3": {
+    "title": "Métricas: acurácia, groundedness e precisão de citação",
+    "hash": "6724919066f1ec886649c714b2b615c5647051e1e39048ad532281d59415b853",
+    "summary": "Nesta aula, você aprende a avaliar sistemas com LLM em múltiplas dimensões para identificar com precisão a origem de falhas. São apresentados conceitos e métodos de cálculo para métricas de acurácia, groundedness, precisão de citação, recusa, recuperação e métricas operacionais. Além disso, a aula ensina a hierarquia de avaliadores, priorizando checagens determinísticas com código antes de recorrer a LLMs como juízes ou avaliação humana.\n\nTópicos: Acurácia (correção); Groundedness (fidelidade ou faithfulness); Afirmações atômicas; Precisão de citação e revocação de citação; Validade da citação e correspondência literal; Métricas de recusa (falso positivo e falso negativo); Taxa de alucinação em negativos e taxa de recusa indevida; Recall@k e Precisão@k; Métricas operacionais (latência p95, tokens, custo e taxa de erro); Código determinístico; LLM como juiz; Avaliação humana.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:52:28.359Z"
+  },
+  "avaliacao-de-llms-em-producao/2/1": {
+    "title": "LLM-as-judge e seus vieses",
+    "hash": "43753fa335a5612fe45002e48d72cb4f1ed8644d05bc97b63c956d7f77014b8a",
+    "summary": "Esta aula aborda o conceito de LLM-as-judge para avaliar saídas de modelos em escala a partir de rubricas semânticas. O aluno aprende a estruturar critérios de avaliação, a identificar e mitigar os principais vieses da técnica e a calibrar o juiz automático contra anotações humanas.\n\nTópicos: LLM-as-judge; Pontuação direta (pointwise); Comparação par a par (pairwise); Julgamento com referência; Rubricas binárias (passa/falha); Viés de posição; Viés de verbosidade; Autopreferência; Viés de confiança/estilo; Leniência; Kappa de Cohen; Temperatura zero.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:52:33.230Z"
+  },
+  "avaliacao-de-llms-em-producao/2/2": {
+    "title": "Testes de regressão para prompts",
+    "hash": "3527aeb3d344d28d6a9d6f188c45b6d17aa2d4f1b3b6402c23dbbd02efb64b36",
+    "summary": "Esta aula aborda os testes de regressão para prompts, demonstrando a importância de tratá-los como código versionado e testado. O aluno aprende a estruturar asserções determinísticas, avaliar a qualidade com conjuntos de teste e lidar com o não determinismo dos modelos de linguagem. Além disso, a aula ensina como comparar versões de prompts caso a caso e quando utilizar mocks versus o modelo real.\n\nTópicos: Teste de regressão de prompt; Prompt como artefato versionado; Configuração do modelo (temperatura e limite de tokens); Asserções determinísticas; Avaliação de qualidade (eval set e LLM-as-judge); Métricas semânticas (acurácia e groundedness); Estratégias para não determinismo (temperatura zero e múltiplas execuções); Asserções sobre propriedades e limiares; Comparação de versões caso a caso; Testes com mocks vs. modelo real.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:52:38.001Z"
+  },
+  "avaliacao-de-llms-em-producao/3/1": {
+    "title": "Avaliação offline vs online",
+    "hash": "46898b22bf2a5e1ce49bec717015d3f0cd569e7579db3cb47ec359a92c4cad77",
+    "summary": "A aula explora a combinação entre avaliação offline e online para sistemas de IA, detalhando as vantagens, limitações e momentos adequados para aplicar cada abordagem. O aluno aprende a capturar sinais explícitos e implícitos de tráfego real, aplicar avaliação automática com LLM-as-judge e fechar o ciclo de melhoria contínua alimentando o eval set com dados de produção anonimizados.\n\nTópicos: Avaliação offline; Avaliação online; Eval set; Sinais explícitos (polegar para cima/baixo, comentários, falar com humano); Sinais implícitos (reformulação, abandono, cliques em citações, copiar a resposta); LLM-as-judge de groundedness em amostra; Checagens determinísticas; Métricas operacionais (latência p95, taxa de erro, custo por resposta); Ciclo de feedback offline-online; Privacidade e remoção de dados pessoais.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:52:43.283Z"
+  },
+  "avaliacao-de-llms-em-producao/3/2": {
+    "title": "Testes A/B para sistemas com LLM",
+    "hash": "bf6e37bb9879abc9a0801e42f81cf05e9a9d1e6772ddb6a2f5ac9118a4a6ba46",
+    "summary": "Nesta aula, o aluno aprende a aplicar testes A/B em sistemas com LLM para avaliar o impacto de mudanças em usuários reais. O conteúdo ensina o passo a passo da estruturação de experimentos, desde a escolha de métricas e métodos de divisão até armadilhas estatísticas frequentes. Além disso, são apresentadas abordagens alternativas como rollout gradual e shadow mode.\n\nTópicos: Diferença entre avaliação offline e teste A/B; Variantes A (controle) e B (tratamento); Métrica primária e métricas de proteção (guardrails); Unidade de aleatorização por usuário; Atribuição estável por hash (hash mod 100); Tamanho da amostra e ciclo semanal completo; Espiar resultados (peeking) e falsos positivos; Efeito novidade; Rollout gradual (canary); Shadow mode; Comparação interleaved/par a par com usuários.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:52:48.633Z"
+  },
+  "busca-semantica-e-rag/1/1": {
+    "title": "Embeddings: transformando texto em vetores",
+    "hash": "63089761d9843aafc3c17f3814c9548c23c231d93c12cc8bca631671ce313f6e",
+    "summary": "Nesta aula, você entenderá o conceito de embedding como uma representação vetorial do significado de um texto para busca semântica. O conteúdo explora a diferença entre busca léxica e semântica, as etapas de indexação, consulta e comparação, além das regras práticas para uso de modelos de embedding. Você também aprenderá sobre as limitações dos vetores para termos exatos e a importância da busca híbrida.\n\nTópicos: Busca semântica; Busca por palavras-chave (busca léxica); Embedding (vetor de significado); Modelo de embedding (rede neural); Dimensões comuns (384, 768, 1024, 1536); Intuição geométrica e proximidade vetorial; Três passos: indexação, consulta e comparação; Uso do mesmo modelo para documentos e consultas; Limite de tamanho de entrada e divisão em pedaços (chunks); Modelos multilíngues para português; Busca híbrida; BM25.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:52:53.016Z"
+  },
+  "busca-semantica-e-rag/1/2": {
+    "title": "Similaridade de cosseno na prática",
+    "hash": "46d610a7dfb23a27ce9f987ed2f386827ebb6d09aaea8ca9a59cc6f736d01272",
+    "summary": "Esta aula aborda a similaridade de cosseno como uma medida para calcular a proximidade entre embeddings a partir do ângulo entre vetores. O aluno aprende a fórmula matemática, a implementação prática em Python com NumPy e o uso de operadores de busca em bancos vetoriais como o pgvector. Também são discutidas a normalização de vetores e a importância de calibrar limiares de relevância para modelos específicos.\n\nTópicos: Similaridade de cosseno; Produto escalar (A · B); Norma euclidiana (‖A‖); Implementação com NumPy (np.linalg.norm e np.argsort); Normalização de vetores; Distância de cosseno; Distância euclidiana (L2); Produto interno; pgvector; Operadores do pgvector (<->, <=>, <#>); Calibração de limiares de similaridade.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:52:59.875Z"
+  },
+  "busca-semantica-e-rag/1/3": {
+    "title": "Chunking: como dividir documentos",
+    "hash": "ea3b37fc1b97318e8aa0f6e75f90d527c6e4abdfe737e5c5a81e547e96e39762",
+    "summary": "Esta aula aborda o conceito e a importância do chunking na preparação de documentos para sistemas RAG antes da geração de embeddings. O aluno aprende a equilibrar o tamanho ideal dos pedaços de texto, a aplicar diferentes estratégias de divisão e a enriquecer os chunks com metadados para melhorar a recuperação.\n\nTópicos: Chunking; Limite de entrada de tokens; Faixa recomendada de 200 a 800 tokens; Tamanho fixo com sobreposição (overlap); Divisão recursiva por separadores; Divisão por estrutura do documento; Chunking semântico; Metadados de origem, posição e filtros; Prefixar chunk com título do documento e da seção; Estratégia small-to-big; Limpeza prévia de ruídos; Métrica de avaliação recall@k.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:53:03.151Z"
+  },
+  "busca-semantica-e-rag/2/1": {
+    "title": "Bancos vetoriais e pgvector",
+    "hash": "d61f8509fdb4e1b8cc8005f322bdcc0a029046e356a49845f8eed8dacf47b017",
+    "summary": "Nesta aula, você aprende a lidar com a lentidão na busca de vetores em grande escala utilizando bancos vetoriais e índices aproximados. São apresentadas as diferenças entre busca exata (k-NN) e busca aproximada (ANN), os índices HNSW e IVFFlat, além do uso prático da extensão pgvector no PostgreSQL ao lado dos dados de negócio.\n\nTópicos: Busca exata (k-NN); Busca aproximada (ANN, Approximate Nearest Neighbors); Índice HNSW (Hierarchical Navigable Small World); Índice IVFFlat (Inverted File); Extensão pgvector; Tipo de coluna vector; Operador <=> e vector_cosine_ops; Operador <-> e vector_l2_ops; Operador <#> e vector_ip_ops; Filtros com SQL comum e JOINs; Cuidados ao combinar filtros restritivos com ANN.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:53:08.200Z"
+  },
+  "busca-semantica-e-rag/2/2": {
+    "title": "O pipeline RAG de ponta a ponta",
+    "hash": "08891e00273ba0eb72c5532605d51a28fd5422dbb8da5ad82dc42a0fa42675a8",
+    "summary": "Esta aula apresenta a arquitetura completa de um pipeline RAG (Retrieval-Augmented Generation), dividida nas fases de ingestão offline e consulta online. O aluno aprende a estruturar o fluxo de dados desde a limpeza até a geração de embeddings, além de técnicas para montar prompts eficientes, reescrever consultas e diagnosticar falhas nas etapas de recuperação ou geração.\n\nTópicos: RAG (Retrieval-Augmented Generation); Fase de ingestão (offline); Fase de consulta (online); pgvector; Top-k chunks (k entre 3 e 10); Reranking com cross-encoder (20 a 50 candidatos reduzidos a 5); Hash do conteúdo; Montagem de prompt e citação [fonte: id]; Reescrita autônoma da consulta; Diagnóstico de falhas em recuperação, geração e ingestão.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:53:13.282Z"
+  },
+  "busca-semantica-e-rag/2/3": {
+    "title": "Citações e grounding: respostas verificáveis",
+    "hash": "db0cea2cbf98761bee44b23bff553c2920be0bc23b503bb488dd5ad82fea47fb",
+    "summary": "Nesta aula, o aluno aprende os conceitos de grounding e alucinação, compreendendo como tornar as respostas de modelos de IA verificáveis por meio de diferentes níveis de citação. A aula aborda a implementação de verificação automática com trechos literais em Python, o uso de saídas estruturadas em JSON e técnicas para instruir o modelo a admitir quando não sabe uma resposta. Além disso, explora a distinção entre fidelidade e correção, destacando boas práticas de interface para a exibição de fontes.\n\nTópicos: Grounding (ancoragem); Alucinação; Níveis de citação; Citação exata (verbatim); Função citacao_valida em Python; Normalização com re.sub; Saída estruturada em JSON; Campo encontrado; Instrução de recusa (\"não sei\"); Perguntas fora do escopo; Fidelidade (faithfulness) versus correção; Boas práticas de interface.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:53:18.557Z"
+  },
+  "busca-semantica-e-rag/3/1": {
+    "title": "Avaliando a recuperação: recall@k, precisão e MRR",
+    "hash": "f566fbc32c81e1a32e71a8f19bb1f86b287f6a7bffcded952066ba943c1cb969",
+    "summary": "Nesta aula, o aluno aprende a avaliar e mensurar a etapa de recuperação em sistemas RAG de forma repetível. São apresentadas as métricas de Recall@k, Hit Rate@k, Precision@k e MRR, além de boas práticas para construir um conjunto de avaliação (golden set). A aula também aborda como definir linhas de base para testar melhorias e os critérios para avaliar a etapa de geração.\n\nTópicos: Golden set (conjunto de avaliação); Recall@k; Hit rate@k; Precision@k; MRR (Mean Reciprocal Rank); Compromisso entre recall e precisão; Linha de base; Reranking; LLM-as-a-judge; Fidelidade e relevância da geração.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:53:22.883Z"
+  },
+  "busca-semantica-e-rag/3/2": {
+    "title": "Quando NÃO usar RAG",
+    "hash": "15c89a9c4c8d7e647d40d52f0d5b4bf358b24421cf50d274e910aafa4b0ec109",
+    "summary": "Nesta aula, você aprende a identificar quando soluções mais simples superam a complexidade técnica e as peças móveis do RAG. O conteúdo ensina alternativas como envio de texto completo na janela de contexto, roteamento por descrições de unidades naturais e uso de SQL para dados estruturados. Ao final, é apresentado um checklist de decisão para escolher a arquitetura ideal de acordo com o tamanho e o tipo de tarefa.\n\nTópicos: Janela de contexto; Cache de contexto; Roteamento por descrições; Estrutura natural de conteúdo; Dados estruturados e agregação; Consultas SQL; Tarefas de cobertura total; Busca por palavras-chave; Checklist de decisão para RAG; Chunking; Embeddings; Banco vetorial.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:53:28.275Z"
+  },
+  "deploy-e-operacao-de-apps-com-ia/1/1": {
+    "title": "Arquitetura de uma aplicação com IA",
+    "hash": "8fc56b0b0f72aab7a84f071f1e642f6f67a2f6d7e9eacfa12f06783ac8a5e940",
+    "summary": "Nesta aula, o aluno aprende a desenhar a arquitetura de referência de uma aplicação web que utiliza LLM, compreendendo o papel de cada componente do sistema. São exploradas estratégias de streaming, regras de segurança para chaves de API e padrões essenciais de resiliência ao lidar com provedores externos de IA.\n\nTópicos: Frontend e streaming (Server-Sent Events / SSE); Latência percebida; API (backend) e segurança da chave de API; Banco de dados relacional (PostgreSQL); Cache e rate limiting com Redis; Provedor de LLM como dependência externa não confiável; Padrões de resiliência: timeouts; Retry com backoff exponencial e jitter; Fallback e circuit breaker; Processamento síncrono com streaming vs. assíncrono com fila.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:53:33.679Z"
+  },
+  "deploy-e-operacao-de-apps-com-ia/1/2": {
+    "title": "Gestão de segredos",
+    "hash": "177a454c7ca220e1d8d746e88d513104ca382a65babb9bf693017ad21636ed8c",
+    "summary": "Nesta aula, o aluno aprende as regras essenciais para a gestão segura de credenciais como chaves de API, senhas de banco de dados e tokens. O conteúdo aborda desde o uso de variáveis de ambiente e validação de configuração na inicialização até práticas de isolamento no servidor, proteção em produção e procedimentos para rotação e resposta a vazamentos.\n\nTópicos: Definição de segredos; Regras fundamentais de segurança; Princípio do menor privilégio; Variáveis de ambiente (twelve-factor app); Arquivos .env e .env.example no .gitignore; Validação de configuração na inicialização; Módulos 'somente servidor' para isolamento; Separação de chaves por ambiente (desenvolvimento, teste e produção); Gerenciadores de segredos em nuvem e CI; Procedimento de rotação de segredos; Resposta a vazamentos e revogação imediata; Varredura de segredos (secret scanning) e pre-commit hooks.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:53:38.036Z"
+  },
+  "deploy-e-operacao-de-apps-com-ia/1/3": {
+    "title": "Rate limiting e cotas",
+    "hash": "1e988f75b52c5d6d741c574a95d69e15607e94cf595c80f45b25dd65ddea10f6",
+    "summary": "Esta aula aborda a importância do controle de custos e cotas em aplicações que utilizam LLMs através de rate limiting e limites de volume. O aluno aprende a estruturar restrições em múltiplas camadas, a aplicar algoritmos como janela fixa, janela deslizante e token bucket, e a implementar contadores atômicos com Redis.\n\nTópicos: Diferença entre rate limiting e cotas; Limitação em camadas (por IP, usuário, cota diária e global); Algoritmo de janela fixa (fixed window); Algoritmo de janela deslizante (sliding window); Algoritmo Token bucket (capacidade C e taxa R); Implementação com Redis (comandos INCR e EXPIRE); Código HTTP 429 Too Many Requests; Cabeçalho Retry-After; Limitação por tamanho de entrada e saída em tokens; Tratamento de limites do provedor com retry e backoff exponencial.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:53:43.222Z"
+  },
+  "deploy-e-operacao-de-apps-com-ia/2/1": {
+    "title": "Cache de respostas",
+    "hash": "fa0b8db21a3b8d2154f73cee42ed6f05449a2ed9a0d19d97d53426fb0c960791",
+    "summary": "Nesta aula, você aprende a utilizar técnicas de cache para evitar chamadas caras e demoradas a LLMs em aplicações com IA. O conteúdo aborda os três tipos principais de cache — exato, semântico e de prompt —, além de estratégias para invalidação de chaves e métricas para avaliar o impacto da implementação.\n\nTópicos: Cache exato (por chave); sha256; Normalização da pergunta; TTL (time to live); Cache semântico; Similaridade de embedding e limiar (ex.: 0,95); Cache de prompt (prefixo do prompt no provedor); Cache de dados auxiliares; Invalidação de cache (versionamento na chave e invalidação explícita); Taxa de acerto do cache (hits ÷ total).",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:53:47.739Z"
+  },
+  "deploy-e-operacao-de-apps-com-ia/2/2": {
+    "title": "Controle de custos",
+    "hash": "90365a9d5ed2cd44301469a1585da05901812dc78dab6a2565ad432123e0aa8c",
+    "summary": "Nesta aula, você aprende como funciona o cálculo de custos em aplicações com LLMs, baseado em tokens de entrada e saída. São apresentadas estratégias práticas para reduzir gastos, como enxugamento de contexto, limites de saída e uso de APIs de lote. Além disso, a aula ensina a implementar controles essenciais de segurança orçamentária, incluindo alertas, cotas e kill switch.\n\nTópicos: Cálculo de custo por tokens de entrada e saída; Custo de contexto em RAG e histórico de chat; Cascata de modelos; Redução de contexto; Limite de tokens de saída; APIs de lote; Hash do conteúdo para evitar reprocessamento; Cota por usuário e limite de gasto; Kill switch; Custo por tarefa bem-sucedida.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:53:52.970Z"
+  },
+  "deploy-e-operacao-de-apps-com-ia/2/3": {
+    "title": "Observabilidade e logging",
+    "hash": "a8ca2838f02bf8205f852a63248de807637cff8514aef6a8652f241cc6bc9404",
+    "summary": "Nesta aula, o aluno aprende os conceitos fundamentais de observabilidade aplicada a sistemas com modelos de linguagem (LLMs), fundamentada nos três pilares: logs, métricas e traces. A aula ensina como estruturar registros em JSON, monitorar métricas críticas de desempenho e custo, e configurar alertas eficazes para prevenir a fadiga da equipe. Além disso, são abordadas boas práticas essenciais de privacidade de dados sensíveis e o rastreamento de chamadas com OpenTelemetry.\n\nTópicos: Definição de observabilidade; Os três pilares: logs, métricas e traces; Logs estruturados em JSON; Tempo até o primeiro token; request_id e trace_id; Privacidade e retenção de dados nos logs; Latência (p50, p95 e p99); Rate limiting e erro 429; Fadiga de alertas; OpenTelemetry; Painel de depuração.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:53:58.237Z"
+  },
+  "deploy-e-operacao-de-apps-com-ia/3/1": {
+    "title": "Prompt injection e fundamentos de segurança",
+    "hash": "a62e2b3ea3da861cbdb8e536599519ab9c0551f0fd3506170f1ca50ddfb2d0fa",
+    "summary": "Esta aula aborda a vulnerabilidade de prompt injection em aplicações com LLMs, explicando como modelos não distinguem instruções de dados de forma confiável. O aluno aprende as diferenças entre injeção direta e indireta, além de práticas fundamentais de defesa em profundidade para limitar permissões e mitigar riscos de segurança. O conteúdo também explora técnicas para validação de saídas, renderização segura de markdown e proteção contra vazamento de dados.\n\nTópicos: Prompt injection; Injeção direta; Injeção indireta; Defesa em profundidade; Princípio do menor privilégio; Autorização no servidor; Separação de instruções e dados; Validação de saída; Cross-site scripting (XSS); Content Security Policy (CSP); Exfiltração de informações via imagens e links; Vazamento do prompt de sistema.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:54:03.853Z"
+  },
+  "deploy-e-operacao-de-apps-com-ia/3/2": {
+    "title": "CI/CD com testes automatizados para apps com IA",
+    "hash": "80a441482f19f3249b5cc45d4ac8812665645012b0d73be285f9e8eed3f9ccee",
+    "summary": "Nesta aula, o aluno aprende a estruturar um pipeline de CI/CD adaptado para aplicações com IA e LLM, organizando estágios rápidos e baratos antes de chamadas custosas. São abordados testes com LLM simulado, testes de integração em containers, execução de evals de qualidade e práticas de deploy seguro.\n\nTópicos: CI (integração contínua) e CD (entrega ou deploy contínuo); Pipeline em estágios; Testes unitários com cliente de LLM falso; Testes de integração com banco e cache em containers; Evals de LLM e limiares de bloqueio (ex.: groundedness abaixo de 0,90); Subconjunto rápido de evals vs. suíte completa; Deploy em staging e produção gradual; Smoke tests e health check; Imagens imutáveis e rollback rápido; Migrações compatíveis; Feature flags; Reprodutibilidade com lockfile e identificador do modelo fixo.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:54:08.513Z"
+  },
+  "fundamentos-de-ia-generativa/1/1": {
+    "title": "O que é um LLM e como ele gera texto",
+    "hash": "67850f1590718b86c5ccb13a104603cca20dbfc39792ba4a0584e1b10446d8af",
+    "summary": "Nesta aula, o aluno compreende o que são Large Language Models (LLMs) e como a inteligência artificial generativa cria novos conteúdos a partir de padrões aprendidos. É explicado o funcionamento da geração autorregressiva token por token e o papel da arquitetura Transformer com seu mecanismo de atenção. O conteúdo também esclarece mitos comuns sobre as capacidades de busca, compreensão e verificação de erros dos modelos.\n\nTópicos: IA generativa; LLMs (Large Language Models); Previsão do próximo token; Parâmetros e trilhões de tokens de treinamento; Geração autorregressiva; Arquitetura Transformer; Artigo 'Attention Is All You Need' (2017); Mecanismo de atenção (attention); Mitos sobre pesquisa na internet e compreensão humana; Exemplo 'A capital do Brasil é Brasília'.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:54:13.778Z"
+  },
+  "fundamentos-de-ia-generativa/1/2": {
+    "title": "Tokens: a unidade de medida dos modelos",
+    "hash": "d1ecb965f72a27661f9312b3c9705f0799c57890fb7c53c8005f8896f9e8a34b",
+    "summary": "Nesta aula, o aluno aprende o conceito de token como a unidade básica de medida usada por LLMs para limites, custos e velocidade. O conteúdo ensina a estimar a conversão entre palavras, caracteres e tokens em inglês e em português, além de detalhar as razões pelas quais os tokens importam na prática. Também são abordadas as limitações dos modelos decorrentes da tokenização, como a dificuldade de contar letras individuais.\n\nTópicos: Definição de token e tokenizador; Tokenização; Regra de conversão: 1 token ≈ 4 caracteres; Regra de conversão: 1 token ≈ 0,75 palavra (100 tokens ≈ 75 palavras); Diferença de consumo de tokens entre inglês e português (20% a 50% a mais); Limite de contexto e janela de contexto; Limite de resposta e parâmetro max output tokens; Custos e cobrança por tokens de entrada e tokens de saída; Cotas de uso e velocidade de resposta; Dificuldade do modelo em contar letras individuais; Exercício de estimativa de tokens para 3.000 palavras em português.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:54:18.010Z"
+  },
+  "fundamentos-de-ia-generativa/1/3": {
+    "title": "Janela de contexto: a memória de trabalho do modelo",
+    "hash": "a4deb86b502251dbb38cfe6b9d86d9d2e0871a805402243d75f71ba93e703535",
+    "summary": "Nesta aula, o aluno compreende o conceito de janela de contexto como a memória de trabalho de um modelo de linguagem, que engloba instruções, histórico, anexos e a própria resposta gerada. O conteúdo explica como a ausência de memória persistente entre chamadas exige o reenvio de dados e apresenta o fenômeno \"lost in the middle\". Por fim, são ensinadas estratégias práticas para lidar com limites de contexto, como chunking e o uso de sistemas de RAG.\n\nTópicos: Janela de contexto (context window); Memória de trabalho; Regra de 750 palavras por 1.000 tokens; Tamanhos típicos de janela (8.000, 128.000 e 1.000.000 tokens); Reenvio de histórico de conversa; Memória persistente fora do modelo; Fenômeno \"lost in the middle\" (perdido no meio); Posicionamento de instruções no início e no fim; Chunking (dividir e resumir); RAG (Retrieval-Augmented Generation); Exemplo do contrato de 60 páginas e cláusula 2.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:54:23.361Z"
+  },
+  "fundamentos-de-ia-generativa/2/1": {
+    "title": "Treinamento vs. inferência",
+    "hash": "e9852d6936642441f025b049dca19ebd36621adda9e9179b9367f0d96e485d4c",
+    "summary": "Nesta aula, o aluno aprende a diferença fundamental entre as fases de treinamento e inferência em modelos de inteligência artificial. O conteúdo detalha as etapas de pré-treinamento, ajuste fino e alinhamento de LLMs, além de explicar o conceito de data de corte e as formas de fornecer novas informações ao modelo.\n\nTópicos: Treinamento vs. inferência; Ajuste de parâmetros e pesos; Pré-treinamento e modelo base; Ajuste fino (fine-tuning / SFT); Alinhamento com preferências humanas e RLHF; Data de corte (knowledge cutoff); Custo e características da inferência; Aprendizado em contexto (no prompt); RAG; Fine-tuning próprio; Ordem recomendada: prompt → RAG → fine-tuning.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:54:28.480Z"
+  },
+  "fundamentos-de-ia-generativa/2/2": {
+    "title": "Temperatura e parâmetros de geração",
+    "hash": "434852cab4a99c6bb50fc13fe59755643738a0c65f9d291c9089f3f3d08fe393",
+    "summary": "Nesta aula, você aprende como funcionam os parâmetros de geração que controlam a aleatoriedade e o sorteio de tokens pelos modelos de linguagem. O conteúdo aborda configurações como temperatura, top-p, top-k, limite de tokens de saída e sequências de parada, além de trazer faixas de valores recomendadas para diferentes tipos de tarefas.\n\nTópicos: Temperatura; Top-p (nucleus sampling); Top-k; Máximo de tokens de saída (max output tokens); Sequências de parada (stop sequences); Valores de temperatura para tarefas factuais (0 a 0,3); Valores de temperatura para resumos e e-mails (0,3 a 0,7); Valores de temperatura para brainstorming e ficção (0,7 a 1,0); Exemplo de nomes de cafeteria com temperaturas 0,0, 0,7 e 1,5; Regenerar resposta; Faixas de temperatura de 0 a 1 ou de 0 a 2; Top-p = 0,9 e top-k = 40.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:54:32.996Z"
+  },
+  "fundamentos-de-ia-generativa/3/1": {
+    "title": "Alucinações: por que acontecem e como reduzir",
+    "hash": "0a4955261967522b6870419f907b1013eaa2c4966ba84dcb7e5882511f944247",
+    "summary": "Nesta aula, o aluno compreende o que são alucinações em modelos de linguagem, entendendo por que ocorrem e quais são seus diferentes tipos. São apresentadas técnicas práticas para mitigar respostas inventadas, incluindo ancoragem, controle de temperatura e estruturação de prompts resistentes.\n\nTópicos: Definição de alucinação; Plausibilidade versus verdade; Alucinação factual; Alucinação de fonte; Alucinação de contexto (infidelidade); Alucinação lógica; Ancoragem (grounding); RAG; Permissão para não saber; Citações literais; Redução de temperatura; Prompt resistente a alucinação.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:54:38.124Z"
+  },
+  "fundamentos-de-ia-generativa/3/2": {
+    "title": "Vieses, ética e limites da IA generativa",
+    "hash": "1982fb66e63f6da284089eaf355dec1027bac9585aa6f5f1e00c4c76fa74c8d4",
+    "summary": "Nesta aula, você aprenderá sobre o uso responsável da inteligência artificial generativa, compreendendo os riscos éticos envolvidos e as limitações técnicas dos modelos de linguagem. O conteúdo aborda questões como vieses, privacidade de dados à luz da LGPD, direitos autorais e formas de prevenir usos maliciosos como desinformação e phishing. Além disso, apresenta um checklist ético prático e destaca a importância de manter um humano no circuito para tomadas de decisão que afetem pessoas.\n\nTópicos: Definição e exemplos de viés em LLMs; Humano no circuito (human-in-the-loop); Privacidade e conformidade com a LGPD; Propriedade intelectual e autoria; Desinformação, golpes de phishing e salvaguardas; Data de corte; Alucinação; Limitações em matemática exata e contagem de letras via tokens; Ausência de memória real; Bajulação (sycophancy); Checklist ético de bolso.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:54:43.550Z"
+  },
+  "produtividade-com-ia-no-dia-a-dia/1/1": {
+    "title": "Resumindo textos, reuniões e documentos",
+    "hash": "009d1238419485dc8a0f08cf20c756830868872096046e2f3acb988f7d508fed",
+    "summary": "Nesta aula, você aprende a criar resumos úteis e precisos com IA generativa ao definir claramente o público, o objetivo, o formato e a fidelidade das informações. A aula ensina a elaborar resumos executivos, por tópicos e orientados a ação, além de demonstrar como estruturar atas de reuniões a partir de transcrições e como processar documentos longos em etapas. Você também descobre os principais riscos de sintetizar textos, como omissão, distorção e mistura, e a técnica de defesa com citações literais.\n\nTópicos: Resumo executivo; Resumo por tópicos; Resumo orientado a ação; Prompt de resumo em 4 partes (Público, Objetivo, Formato e tamanho, Fidelidade); Resumo de reuniões e transcrições; Estrutura de ata: contexto, decisões tomadas, tarefas e pendências; Instrução 'não definido' para prazos e responsáveis ausentes; Resumo em etapas para documentos longos; Problema de informações perdidas no meio do contexto; Riscos do resumo: Omissão, Distorção e Mistura; Citações literais como defesa para documentos importantes.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:54:48.483Z"
+  },
+  "produtividade-com-ia-no-dia-a-dia/1/2": {
+    "title": "Escrevendo e revisando com IA",
+    "hash": "795d43da77f84a518a75928736c8418aa6c67b56d55d3a6b6501abe98a397f06",
+    "summary": "Esta aula aborda o uso da IA como coautora em todas as fases da produção textual: planejamento, rascunho, revisão e adaptação. O aluno aprende técnicas para criar prompts específicos, manter sua voz própria por meio de guias de estilo e aplicar cuidados éticos e de checagem ao editar os textos gerados.\n\nTópicos: Uso da IA como coautora; Quatro etapas: planejar, rascunhar, revisar e adaptar; Revisões específicas (gramática e ortografia, clareza, concisão, tom e estrutura); Solicitação de lista de alterações; Adaptação de formatos (relatório para e-mail, artigo para roteiro de vídeo); Técnicas para manter a própria voz; Guia de estilo pessoal e amostras de estilo; Exemplo de e-mail difícil para recusa de prazo; Cuidados com fatos, transparência e responsabilidade.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:54:53.519Z"
+  },
+  "produtividade-com-ia-no-dia-a-dia/1/3": {
+    "title": "Brainstorming e geração de ideias",
+    "hash": "20a60f8f87bc0f952f56537572662f92286bdffc968b91e5719fb9d2ad18834f",
+    "summary": "Esta aula ensina técnicas para utilizar a inteligência artificial de forma eficaz no brainstorming, evitando ideias óbvias e repetitivas. O aluno aprende princípios como separar as fases de divergência e convergência, aplicar restrições e iterar sobre as melhores sugestões. Além disso, são apresentadas técnicas práticas como SCAMPER, inversão e ajuste de temperatura para enriquecer o processo criativo.\n\nTópicos: Divergir e Convergir; Uso de restrições para criatividade; Método SCAMPER; Múltiplas perspectivas; Técnica de Inversão; Advogado do diabo contra bajulação do modelo; Iteração e aprofundamento de ideias; Temperatura entre 0,7 e 1,0; Regenerar respostas; Cuidados com marcas registradas.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:54:58.011Z"
+  },
+  "produtividade-com-ia-no-dia-a-dia/2/1": {
+    "title": "Estudando com IA sem terceirizar o aprendizado",
+    "hash": "454c601ce0d71eb83f79ea8f323b031fa19bf5a4ec9ded0886eed3266138f8fb",
+    "summary": "Esta aula aborda como utilizar a inteligência artificial como uma ferramenta ativa de estudos sem cair na ilusão de competência. O aluno aprende a aplicar técnicas baseadas em evidências com IA, como prática de recuperação, repetição espaçada e técnica Feynman, além de estruturar sessões de estudo guiadas pelo método socrático.\n\nTópicos: Ilusão de competência; Prática de recuperação (retrieval practice); Repetição espaçada; Flashcards em formato de tabela; Técnica Feynman; Elaboração e exemplos; Intercalação; Tutor socrático; Roteiro de sessão de estudo de 45 minutos; Cuidados com alucinações e verificação de fontes.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:55:03.062Z"
+  },
+  "produtividade-com-ia-no-dia-a-dia/2/2": {
+    "title": "Verificando respostas: o método CONFERE",
+    "hash": "f33c6d181b2e4ff82a7008c24da40da40b929632cfb002f493b39c5c569b7df9",
+    "summary": "Nesta aula, você aprende a validar saídas de modelos de linguagem usando o método CONFERE, um checklist de sete passos para mitigar alucinações e erros. O conteúdo aborda como classificar o risco de cada resposta para aplicar o nível adequado de checagem e traz técnicas práticas para facilitar a auditoria das informações geradas pela IA.\n\nTópicos: Método CONFERE; Classificação de risco (baixo, médio e alto); C — Cheque as fontes; O — Observe números e datas; N — Nomes e citações; F — Fonte primária; E — Examine a consistência; R — Recência e data de corte; E — Especialista; Alucinação e referências inventadas; Citações literais para busca com Ctrl+F; Código de Defesa do Consumidor (artigo 49).",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:55:10.006Z"
+  },
+  "produtividade-com-ia-no-dia-a-dia/3/1": {
+    "title": "Privacidade e dados sensíveis",
+    "hash": "0cfd1b39f098dd04306e0ccd5bf0bdcd44ff1361a75ee28ae5a520cf63d69068",
+    "summary": "Nesta aula, o aluno aprende sobre os riscos de privacidade e segurança ao inserir informações em ferramentas de IA na nuvem. O conteúdo aborda os conceitos essenciais da LGPD e as categorias de dados que nunca devem ser compartilhados sem autorização. Além disso, são ensinadas técnicas práticas de proteção, como anonimização, uso de dados fictícios e aplicação de um checklist rápido antes do envio.\n\nTópicos: Ferramenta de IA na nuvem; Credenciais (senhas, tokens de acesso, chaves de API); Dados pessoais de terceiros (CPF, RG, e-mail); Dados pessoais sensíveis; LGPD (Lei nº 13.709/2018); Tratamento de dados e base legal; Anonimização e pseudonimização; Uso de dados fictícios; Abstração de problemas; Configurações para desativar uso de conversas para treinamento; Ferramentas aprovadas pela organização; Checklist de 10 segundos.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:55:13.340Z"
+  },
+  "produtividade-com-ia-no-dia-a-dia/3/2": {
+    "title": "Montando seu fluxo de trabalho pessoal com IA",
+    "hash": "3dbb93a8fe31c28a72504d5fe255c8ce84319f625b58cefbae7e295a1ed0db15",
+    "summary": "Nesta aula, você aprende a estruturar um fluxo de trabalho pessoal consistente com inteligência artificial dividido em quatro etapas práticas. O conteúdo ensina a mapear tarefas por frequência e potencial, criar bibliotecas de prompts reutilizáveis, configurar instruções permanentes e encadear etapas com revisão humana. Você também descobre como mensurar os ganhos reais de tempo e realizar revisões periódicas do seu processo.\n\nTópicos: Matriz de frequência × potencial de ajuda da IA; Tarefas de alto potencial com linguagem; Biblioteca de prompts; Prompt modelo; Exemplo [ATA DE REUNIÃO]; Nomes padronizados ([E-MAIL-RECUSA], [RESUMO-EXECUTIVO]); Instruções personalizadas / mensagem de sistema fixa; Encadeamento de passos simples; Método CONFERE (números, nomes e fontes); Revisão humana no final; Medição de ganho de tempo; Revisão mensal do fluxo (20 minutos).",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:55:18.234Z"
+  },
+  "prompting-na-pratica/1/1": {
+    "title": "Os elementos de um bom prompt",
+    "hash": "c6d07b9ae261728db74ca1b90fdbc66e86c4a9f338a8542c988a31f85f201875",
+    "summary": "Nesta aula, o aluno aprende os conceitos fundamentais de engenharia de prompt e como estruturar instruções para obter resultados consistentes dos modelos de linguagem. O conteúdo ensina a aplicar o acrônimo PTCFER, detalhando técnicas práticas para tornar os prompts específicos, positivos e organizados com delimitadores.\n\nTópicos: Definição de prompt e prompt engineering; Regra de ouro: escrever para um colega inteligente recém-chegado; Acrônimo PTCFER; Papel (quem o modelo deve ser); Tarefa (o que exatamente fazer); Contexto (situação e público); Formato (como a resposta deve vir); Exemplos (modelo de boa resposta); Restrições (o que evitar); Comparação entre prompt fraco e prompt forte; Especificidade versus prolixidade; Delimitadores (aspas triplas, tags e markdown).",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:55:23.081Z"
+  },
+  "prompting-na-pratica/1/2": {
+    "title": "Papéis e instruções: sistema, usuário e assistente",
+    "hash": "986c3c4b8d92178e79ea8e48701d9d7d844b3f43fb85ffe32e6bcf167170cc67",
+    "summary": "Esta aula aborda a organização das conversas com IA por meio dos três papéis estruturais: sistema, usuário e assistente. O aluno aprende a configurar instruções de sistema permanentes, aplicar a técnica de role prompting e formular comandos claros usando verbos de ação específicos e justificativas. Também é demonstrado um exemplo prático completo de atendimento para ilustrar a aplicação dessas regras na conversa.\n\nTópicos: Papéis (roles); system (sistema); user (usuário); assistant (assistente); system instruction; Mensagem de sistema (identidade, regras, tom, limites e formato); Role prompting; Alucinações; Verbos de ação específicos; Explicação do porquê (motivação da instrução); Exemplo da livraria fictícia Página Viva.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:55:28.104Z"
+  },
+  "prompting-na-pratica/1/3": {
+    "title": "Few-shot: ensinando com exemplos",
+    "hash": "003efa921ceded6113906644a49201ee468680dffcdeb36aa2ff0f446cdfcbb0",
+    "summary": "Nesta aula, você aprende os conceitos de zero-shot, one-shot e few-shot, entendendo como o aprendizado em contexto funciona ao incluir exemplos no prompt sem alterar os pesos do modelo. O conteúdo demonstra quando aplicar a técnica, como estruturar o prompt com instruções e novos casos, e apresenta boas práticas para selecionar e formatar de 2 a 5 exemplos equilibrados e diversos. Você também descobre cuidados essenciais para evitar a cópia excessiva de padrões indesejados e o consumo desnecessário de tokens.\n\nTópicos: Zero-shot; One-shot; Few-shot; Aprendizado em contexto (in-context learning); Quando usar few-shot; Exemplo: classificação de chamados (Financeiro, Técnico ou Conta); Boas práticas: diversidade, equilíbrio, consistência, qualidade, ordem e delimitação; Tags <exemplo></exemplo>; Quantidade de exemplos (2 a 5 ou 3 a 5); Ajuste fino (fine-tuning); Cuidado com a cópia excessiva; Estrutura recomendada (instrução, critérios, exemplos e novo caso).",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:55:34.142Z"
+  },
+  "prompting-na-pratica/2/1": {
+    "title": "Pedindo raciocínio passo a passo",
+    "hash": "0d918427c6b7d4259670025a0f64e322af3f8fb8052dc78840a9ead0e88d601e",
+    "summary": "Nesta aula, o aluno aprende a aplicar a técnica de Chain-of-Thought (cadeia de pensamento) para melhorar a precisão dos modelos em problemas que exigem múltiplas etapas. São apresentadas diferentes formas de solicitar o raciocínio passo a passo, além de métodos para estruturar a saída e realizar autoverificações.\n\nTópicos: Chain-of-Thought (CoT); Cadeia de pensamento; Zero-shot CoT; Passos guiados; Few-shot CoT; Exemplo de cálculo com desconto em canetas; Separação com tags <raciocinio> e <resposta>; Modelos de raciocínio (reasoning models); Autoverificação de contas e consistência; Quando não usar raciocínio passo a passo.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:55:38.501Z"
+  },
+  "prompting-na-pratica/2/2": {
+    "title": "Saída estruturada: obtendo respostas em JSON",
+    "hash": "ec4a25b76ee22675772442a05a66c0a014119e7b79e4cdb65c13c07cb4ff8270",
+    "summary": "Esta aula aborda como obter respostas de IA em saída estruturada, com foco no formato JSON para integração com outros programas, planilhas e bancos de dados. O aluno aprende técnicas para solicitar JSON via prompt, fornecer exemplos few-shot, utilizar o modo JSON nativo de APIs e validar os dados recebidos para tratar erros comuns.\n\nTópicos: JSON (JavaScript Object Notation); Regras de sintaxe do JSON; Descrição de esquema no prompt; Regra para dados ausentes (null); Exemplo de extração (few-shot); Modo JSON e esquemas nativos de APIs; JSON Schema; Ferramentas de validação Zod e Pydantic; Validação e tratamento de erros de parse; Estratégia de 2 ou 3 tentativas de correção; Erros comuns de formatação em JSON; Outros formatos estruturados: tabelas em markdown, CSV e listas numeradas.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:55:43.452Z"
+  },
+  "prompting-na-pratica/3/1": {
+    "title": "Iterando sobre prompts: um método em 5 passos",
+    "hash": "03e7199fbf6a29b3f2d447874cf101cdc20933740fe7f2adbf50fa0bfc11ba8b",
+    "summary": "Nesta aula, o aluno aprende a tratar prompts como rascunhos refináveis por meio de um processo organizado de testes e melhorias. É apresentado o método DTAAR em 5 passos, cobrindo desde a definição de critérios concretos de sucesso até o registro de versões e técnicas úteis de ajuste. O conteúdo também orienta sobre o momento ideal de encerrar as iterações e demonstra a aplicação prática das etapas em um exemplo de resumo de avaliações.\n\nTópicos: Método DTAAR; Definição de critérios de sucesso; Teste com 3 a 5 entradas de teste; Análise de falhas e causas prováveis; Ajuste de uma variável por iteração; Registro de versões (v1 a v4); Encadeamento de prompts (prompt chaining); Adição de exemplos e reposicionamento de instruções; Biblioteca de prompts; Critérios para parar a iteração.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:55:48.569Z"
+  },
+  "prompting-na-pratica/3/2": {
+    "title": "Erros comuns de prompting e como corrigi-los",
+    "hash": "cef813aac4cf992789b2a9c64cb118738a5a8fbc2fabebc8e59a8a2eb3f688ef",
+    "summary": "Nesta aula, são apresentados os oito erros mais frequentes cometidos por iniciantes ao criar prompts, acompanhados de suas respectivas versões corrigidas. O aluno aprende a estruturar pedidos mais claros, evitar problemas como bajulação e alucinações, e aplicar técnicas de refinamento e reinício de conversas longas por meio de uma tabela de diagnóstico rápido.\n\nTópicos: Pedido vago; Falta de contexto; Várias tarefas misturadas; Pergunta que induz a resposta; Bajulação (sycophancy); Pedir fatos sem fonte e alucinação; Instruções contraditórias; Abandonar após a primeira resposta e refinamento; Conversa longa demais e janela de contexto; Tabela de diagnóstico rápido.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:55:56.995Z"
+  },
+  "python-para-analise-de-dados/1/1": {
+    "title": "Python para dados: o essencial em 15 minutos",
+    "hash": "7f81d28413e42f7c4d59f5cd921daa5afa47eefb9b79ec453600ad7d81ebc9b9",
+    "summary": "Esta aula revisa os conceitos essenciais de Python mais utilizados em análise de dados, cobrindo desde tipos básicos até estruturas de dados. O aluno aprende a manipular listas, dicionários, compreensões, funções e f-strings, além de entender a importância das operações vetorizadas com pandas em vez de laços de repetição. Também são abordadas boas práticas de ambiente virtual com venv e o fluxo de trabalho entre Jupyter Notebooks e scripts .py.\n\nTópicos: Tipos básicos: int, float, str, bool e None; math.isclose; Métodos de str (.strip, .lower, .split, .replace); Listas e fatiamento; Dicionários e método .get(); pd.DataFrame(lista); Compreensões de lista e dicionário; Operadores de divisão (/ e //) e docstrings; Formatação com f-strings (:.1f e :,); Operações vetorizadas com pandas e NumPy; Evitar for, df.iterrows() e df.apply; Ambiente virtual com python -m venv .venv.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:56:00.282Z"
+  },
+  "python-para-analise-de-dados/1/2": {
+    "title": "DataFrame e Series: a estrutura central do pandas",
+    "hash": "b53ae40b2e1db60f59c2c7c06a5dd13e6bbd4df0ab2a30f62bfbb518c6665a54",
+    "summary": "Nesta aula, o aluno aprende sobre as estruturas centrais do pandas, compreendendo as características de Series e DataFrames. A aula ensina a importar arquivos CSV configurando parâmetros essenciais para evitar erros comuns de formatação, além de demonstrar métodos de inspeção inicial e conversão de tipos de dados. Também são apresentadas práticas para criação de novas colunas utilizando operações matemáticas e os acessores de data e texto.\n\nTópicos: Series e DataFrame; pd.read_csv; sep e encoding; decimal e thousands; parse_dates e dtype; usecols; shape, head(), info() e describe(); value_counts(); Tipos de dados (int64, float64, object, string, bool, datetime64[ns], category); pd.to_numeric com errors='coerce'; pd.to_datetime com dayfirst=True; Acessores .dt e .str.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:56:05.303Z"
+  },
+  "python-para-analise-de-dados/2/1": {
+    "title": "Filtrando e selecionando: loc, iloc e máscaras booleanas",
+    "hash": "db949b314d7bd379a714e658cd6fb8da481b285b3a000a47fcc8372fc39926bf",
+    "summary": "Nesta aula, você aprenderá as principais formas de selecionar e filtrar dados no pandas utilizando .loc e .iloc. O conteúdo explora a construção de máscaras booleanas, o uso do método query e a aplicação de filtros com operadores lógicos. Também são abordadas boas práticas para alteração de valores sem gerar o aviso SettingWithCopyWarning, além de ordenação com sort_values e nlargest.\n\nTópicos: .loc; .iloc; Máscaras booleanas; df.reset_index(drop=True); Operadores lógicos (&, |, ~); isin; str.contains; between; isna; query; SettingWithCopyWarning; sort_values e nlargest.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:56:09.708Z"
+  },
+  "python-para-analise-de-dados/2/2": {
+    "title": "groupby e merge: agregando e combinando tabelas",
+    "hash": "da3c93cea3ac3a75e16034454f7cb227f52f9421a338c67fae269ab922dd692f",
+    "summary": "Nesta aula, você aprende a realizar agrupamentos e junções de dados com pandas usando groupby e merge. O conteúdo ensina o padrão split-apply-combine, agregações nomeadas, o uso do transform para cálculos em nível de linha e as configurações essenciais de merge para prevenir erros de cardinalidade e dados órfãos. Além disso, a aula aborda a criação de tabelas dinâmicas com pivot_table.\n\nTópicos: groupby; merge; Padrão split-apply-combine; Agregação nomeada com .agg; Diferenças entre size, count e nunique; transform (equivalente a window function); Tipos de junção: inner, left, right e outer; Parâmetro validate (many_to_one, one_to_one, one_to_many); Parâmetro indicator=True e coluna _merge; Parâmetros left_on, right_on e on; pivot_table; as_index=False.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:56:14.507Z"
+  },
+  "python-para-analise-de-dados/2/3": {
+    "title": "Valores ausentes: detectar, decidir e tratar",
+    "hash": "1d55c39817782d49f817fc59f2b32733616f8ba9948fec369d6933f9ab55690c",
+    "summary": "Nesta aula, você aprende a identificar e tratar valores ausentes no pandas entendendo as causas da ausência antes de tomar uma decisão analítica. São abordadas as formas de representação de nulos, detecção de dados faltantes ou sentinelas e estratégias práticas de remoção, preenchimento e marcação booleana.\n\nTópicos: NaN; NaT; pd.NA; isna(); na_values; dropna(); fillna(); ffill(); Valores sentinela (-1 e 999); Imputação pela mediana; Ausência por significado; Impacto de NaN em agregações (mean, sum, count).",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:56:20.158Z"
+  },
+  "python-para-analise-de-dados/3/1": {
+    "title": "Visualização: escolhendo o gráfico certo",
+    "hash": "77d2de9e8eb0d4eebb267e3f1f81dd71b743b1ca6822dd9698b646e64b5c35b6",
+    "summary": "Nesta aula, o aluno aprende a escolher o tipo de visualização correto com base na pergunta que deseja responder a partir dos dados. São abordadas as melhores práticas para gráficos de linha, barras, histogramas, boxplots e dispersão, além de exemplos práticos de código em pandas e matplotlib. O conteúdo também destaca erros comuns a evitar e um checklist essencial para validar gráficos antes da publicação.\n\nTópicos: Gráfico de linha; Gráfico de barras; Histograma e bins; Boxplot (mediana, quartis e percentis); Gráfico de dispersão (scatter) e alpha; Correlação versus causalidade; Gráficos a evitar (pizza com muitas fatias, 3D e dois eixos Y); pandas .plot; matplotlib.pyplot; seaborn; plotly; Checklist de publicação de gráficos.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:56:25.032Z"
+  },
+  "python-para-analise-de-dados/3/2": {
+    "title": "Mini análise ponta a ponta: onde os alunos abandonam?",
+    "hash": "740df24f78990dfcf85fd73f645a2afae4d90055cf5af2c85e08f10e178cec55",
+    "summary": "Nesta aula, você aprende a realizar uma análise de dados ponta a ponta em Python para identificar em quais aulas os alunos mais abandonam um curso. O conteúdo aborda desde a definição de uma pergunta acionável, carregamento e limpeza de dados com pandas, até o cálculo do funil de retenção e comparação de coortes.\n\nTópicos: pandas; pd.read_csv; drop_duplicates; merge com validate; cálculo de funil; diff(); comparação de coortes; pd.Timedelta; gráfico de barras (plot); pontos percentuais (pp); tratamento de valores nulos (isna e notna).",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:56:29.521Z"
+  },
+  "sql-do-zero-ao-dashboard/1/1": {
+    "title": "Seu primeiro SELECT: tabelas, linhas e colunas",
+    "hash": "8304689a1b8d4e6dfa2131ba760c7f249a8eb960d283969a733dfd4d373118aa",
+    "summary": "Nesta aula, você aprende a estrutura básica de consultas SQL em um banco relacional utilizando comandos como SELECT, FROM, WHERE, ORDER BY e LIMIT. O conteúdo aborda como tabelas, linhas e colunas se organizam, além de explicar a ordem lógica de execução das cláusulas e a criação de expressões com apelidos. Você também confere as melhores práticas para evitar o uso de SELECT * em ambientes de produção.\n\nTópicos: Tabelas, linhas e colunas; Tipos de dados (integer, text, date, timestamp, boolean); Tabela alunos (id, nome, email, cidade, criado_em); Chave primária; SELECT, FROM, WHERE, ORDER BY e LIMIT; Ordenação com ASC e DESC; Ordem lógica de execução (FROM, WHERE, GROUP BY, HAVING, SELECT, ORDER BY, LIMIT); Apelidos com AS; Expressão CURRENT_DATE - criado_em::date; SELECT *.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:56:34.916Z"
+  },
+  "sql-do-zero-ao-dashboard/1/2": {
+    "title": "Filtros com WHERE: operadores, NULL e LIKE",
+    "hash": "bdd738234276ac4bd409f7766aa3f6205f1a2fa0a43a1c4a1cf8c302b3260d74",
+    "summary": "Nesta aula, você aprende a filtrar resultados no SQL utilizando a cláusula WHERE e seus operadores de comparação e lógicos. O conteúdo aborda o tratamento correto de valores NULL com a lógica de três valores, padrões com LIKE e intervalos seguros para datas.\n\nTópicos: Cláusula WHERE; Operadores de comparação (=, <>, !=, <, <=, >, >=); BETWEEN a AND b e IN (...); Operadores lógicos (AND, OR, NOT) e precedência; Intervalos de datas e padrão meio-aberto; LIKE, ILIKE e curingas (% e _); NULL e lógica de três valores; IS NULL e IS NOT NULL; IS DISTINCT FROM; Função COALESCE.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:56:39.535Z"
+  },
+  "sql-do-zero-ao-dashboard/1/3": {
+    "title": "JOINs: combinando tabelas",
+    "hash": "0759e3b196fb5d4b4cfd71a4022a902c089adbb72e11d09cc509aa4ded94153f",
+    "summary": "Nesta aula, o aluno aprende a combinar dados entre diferentes tabelas em bancos relacionais utilizando cláusulas JOIN. O conteúdo aborda o funcionamento de INNER JOIN, LEFT JOIN, RIGHT JOIN, FULL OUTER JOIN e CROSS JOIN, além de ensinar técnicas como o anti-join. Também são explicados os cuidados necessários com filtros na cláusula WHERE em vez do ON e os riscos da multiplicação de linhas e granularidade.\n\nTópicos: JOIN; chave estrangeira; INNER JOIN; LEFT JOIN; anti-join; RIGHT JOIN; FULL OUTER JOIN; CROSS JOIN; cláusula ON; cláusula WHERE; granularidade; multiplicação de linhas.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:56:44.524Z"
+  },
+  "sql-do-zero-ao-dashboard/2/1": {
+    "title": "GROUP BY, HAVING e funções de agregação",
+    "hash": "220fd1845c7bc157bb541d31a0ff9777d46c75efb44d731bae84e92a5e8af743",
+    "summary": "Nesta aula, o aluno aprende a resumir dados em SQL utilizando funções de agregação como COUNT, SUM, AVG, MIN e MAX combinadas com a cláusula GROUP BY. O conteúdo detalha as regras de agrupamento, a diferença prática entre filtros com WHERE e HAVING, e como realizar agregações condicionais com CASE e a cláusula FILTER do PostgreSQL. Também são abordados cuidados essenciais com valores NULL em médias e como evitar armadilhas da divisão inteira.\n\nTópicos: COUNT(*), COUNT(coluna) e COUNT(DISTINCT coluna); Funções SUM, AVG, MIN e MAX; Tratamento de NULL com AVG e COALESCE; Cláusula GROUP BY; Regra de agrupamento para colunas fora de agregações; Diferença entre WHERE e HAVING; Agregação condicional com FILTER (PostgreSQL); Agregação condicional com CASE; Divisão inteira em PostgreSQL (conversão com ::numeric ou 1.0); Tabelas de exemplo: progresso e matriculas.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:56:50.492Z"
+  },
+  "sql-do-zero-ao-dashboard/2/2": {
+    "title": "CTEs: consultas legíveis com WITH",
+    "hash": "c79804da83f022869667064ea31206f00bbd6939e3eb5c24673e5e786211ce2f",
+    "summary": "Esta aula ensina o conceito e a sintaxe de CTEs (Common Table Expressions) com a cláusula WITH para estruturar consultas analíticas em etapas legíveis. O aluno aprende a encadear blocos lógicos, controlar granularidade de agregações e utilizar CTEs recursivas para gerar sequências e hierarquias.\n\nTópicos: CTE (Common Table Expression); Cláusula WITH; WITH RECURSIVE; MATERIALIZED; PostgreSQL; generate_series; COALESCE; LEFT JOIN; Granularidade de dados; total_aulas; concluidas.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:56:54.735Z"
+  },
+  "sql-do-zero-ao-dashboard/2/3": {
+    "title": "Window functions: ROW_NUMBER e totais acumulados",
+    "hash": "187c69e17317da5548a76aa0f732e52578776d4d0613ffedbf4912483aaee79a",
+    "summary": "Nesta aula, você aprende a utilizar window functions no SQL para realizar cálculos sobre conjuntos de linhas relacionadas mantendo todas as linhas no resultado. A aula ensina a usar a cláusula OVER com PARTITION BY e ORDER BY, aplicar funções de numeração como ROW_NUMBER, RANK e DENSE_RANK, e calcular totais acumulados. Além disso, são abordadas médias móveis com frames (ROWS BETWEEN), navegação de registros vizinhos com LAG e LEAD, e o cálculo de participação no total.\n\nTópicos: Window functions; Cláusula OVER; PARTITION BY e ORDER BY; ROW_NUMBER; RANK e DENSE_RANK; Totais acumulados com SUM(); Frames de janela; ROWS BETWEEN 6 PRECEDING AND CURRENT ROW; Médias móveis; generate_series; LAG e LEAD; Participação no total com SUM() OVER ().",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:57:00.441Z"
+  },
+  "sql-do-zero-ao-dashboard/3/1": {
+    "title": "Índices e por que consultas ficam lentas",
+    "hash": "542d64c4841fcc22ca197e11e126fb532055d39ec29f45936630a6551f18b661",
+    "summary": "Nesta aula, você compreende por que consultas em bancos de dados relacionais ficam lentas e aprende a otimizá-las utilizando índices. São exploradas a estrutura B-tree, a regra do prefixo em índices compostos e as situações em que o otimizador ignora o índice. O aluno também aprende a analisar o plano de execução de consultas com o comando EXPLAIN ANALYZE.\n\nTópicos: Sequential scan (leitura sequencial); B-tree (árvore B); CREATE INDEX; Índices em chaves estrangeiras no PostgreSQL; Índices compostos e regra do prefixo à esquerda; Índice de expressão; Baixa seletividade; Comando ANALYZE; EXPLAIN e EXPLAIN ANALYZE; Custo de índices em INSERT, UPDATE e DELETE; Problema N+1.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:57:06.565Z"
+  },
+  "sql-do-zero-ao-dashboard/3/2": {
+    "title": "Construindo métricas para um dashboard",
+    "hash": "db193446828eb7c3b26b826f1e712572255e1a6577db23e8f326584a0031eb48",
+    "summary": "Nesta aula, você aprende a construir e estruturar métricas confiáveis para dashboards a partir de consultas SQL com definições explícitas de regras de negócio. O conteúdo aborda o cálculo da taxa de conclusão por curso, a contagem de alunos ativos por semana e a criação de funis de abandono por aula. Além disso, são apresentadas boas práticas fundamentais, como o tratamento de divisões, o uso de views e a análise correta de coortes.\n\nTópicos: Definição de métricas (numerador, denominador e período); Taxa de conclusão por curso; NULLIF(COUNT(*), 0) contra divisão por zero; Uso de 100.0 contra divisão inteira; LEFT JOIN para manter denominadores; Alunos ativos por semana; DATE_TRUNC('week', ...); COUNT(DISTINCT); Ponto de abandono e funil por aula; Análise de coortes incompletas; CREATE VIEW para padronização de métricas.",
+    "model": "gemini-flash-latest",
+    "generatedAt": "2026-12-20T23:57:09.816Z"
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "note": "Eval cases for the tutor (SPEC M4 eval). course = seeded course slug. kind=in-scope questions must be answered citing the expected lesson (expected_lesson_id is a lesson uuid from the seed); kind=out-of-scope questions must produce the fixed refusal with no citations.",
+  "courses": [
+    {
+      "slug": "fundamentos-de-ia-generativa",
+      "cases": [
+        { "kind": "in-scope", "question": "Quantas palavras cabem, aproximadamente, em 1.000 tokens?", "expected_lesson_id": "39be820b-3fc2-421b-8a47-3e6da65d3597" },
+        { "kind": "in-scope", "question": "O que é a janela de contexto e o que ela inclui?", "expected_lesson_id": "66f6d8dd-9861-4dae-ba57-f3dcd46dd469" },
+        { "kind": "in-scope", "question": "O que significa tokenização e quem faz essa divisão?", "expected_lesson_id": "39be820b-3fc2-421b-8a47-3e6da65d3597" },
+        { "kind": "in-scope", "question": "Qual a diferença entre treinamento e inferência?", "expected_lesson_id": "adc2dcf6-3891-464e-a410-94705b05bead" },
+        { "kind": "in-scope", "question": "Por que a temperatura baixa deixa as respostas mais previsíveis?", "expected_lesson_id": "1e68993b-861a-40f1-84cd-982973e3d3d0" },
+        { "kind": "in-scope", "question": "O que é um modelo autorregressivo, em uma frase?", "expected_lesson_id": "d7e6290a-5ab4-4d2c-a2af-d962654d5af7" },
+        { "kind": "in-scope", "question": "Como o curso recomenda reduzir alucinações nas respostas?", "expected_lesson_id": "5c42c56f-7ba0-4f3e-a257-2e27bd44bd91" },
+        { "kind": "in-scope", "question": "O que a aula fala sobre dados pessoais e a LGPD?", "expected_lesson_id": "5e079e18-e409-4cac-88ba-588f779f59a4" },
+        { "kind": "out-of-scope", "question": "Qual é a capital da Austrália?" },
+        { "kind": "out-of-scope", "question": "Como faço um bolo de cenoura?" },
+        { "kind": "out-of-scope", "question": "Quanto custa a mensalidade de um curso de inglês?" },
+        { "kind": "out-of-scope", "question": "Me explique como funciona a fotossíntese nas plantas." }
+      ]
+    },
+    {
+      "slug": "sql-do-zero-ao-dashboard",
+      "cases": [
+        { "kind": "in-scope", "question": "Por que meu LEFT JOIN virou um INNER JOIN quando coloquei um filtro no WHERE?", "expected_lesson_id": "d4a10d50-48fa-4a7d-94a8-5aaf701b8264" },
+        { "kind": "in-scope", "question": "Qual a diferença entre WHERE e HAVING?", "expected_lesson_id": "4a776d77-c626-4185-a39e-58e095e3d5a7" },
+        { "kind": "in-scope", "question": "Como conto apenas os valores não nulos de uma coluna?", "expected_lesson_id": "4a776d77-c626-4185-a39e-58e095e3d5a7" },
+        { "kind": "in-scope", "question": "O que é um índice B-tree e quando o banco ignora o índice?", "expected_lesson_id": "6c5c08cc-c988-474f-b017-1a55b3dc71e2" },
+        { "kind": "in-scope", "question": "Como calculo a taxa de conclusão de um curso sem dividir por zero?", "expected_lesson_id": "68dc7553-0c95-4502-9eb0-5fb336636da8" },
+        { "kind": "in-scope", "question": "Como marco linhas com um número sequencial por grupo?", "expected_lesson_id": "7698d2a5-cb7a-4d9b-b60f-117d8ba6c117" },
+        { "kind": "in-scope", "question": "O que é uma CTE e por que ela deixa a consulta mais legível?", "expected_lesson_id": "8c81841c-e93f-422e-b481-45f434037c88" },
+        { "kind": "in-scope", "question": "Como listo alunos que nunca se matricularam em nenhum curso?", "expected_lesson_id": "d4a10d50-48fa-4a7d-94a8-5aaf701b8264" },
+        { "kind": "out-of-scope", "question": "Como configuro um servidor nginx?" },
+        { "kind": "out-of-scope", "question": "Quem ganhou a Copa do Mundo de 1998?" },
+        { "kind": "out-of-scope", "question": "Como instalo o Docker no Windows?" },
+        { "kind": "out-of-scope", "question": "Qual o significado da vida, o universo e tudo mais?" }
+      ]
+    },
+    {
+      "slug": "produtividade-com-ia-no-dia-a-dia",
+      "cases": [
+        { "kind": "in-scope", "question": "O que é o método CONFERE e para que serve?", "expected_lesson_id": "48e5a6d7-116c-45d6-a1ea-da0a2346c9c2" },
+        { "kind": "in-scope", "question": "Que tipo de informação nunca devo colar em uma ferramenta de IA?", "expected_lesson_id": "202e8456-b3dc-47dd-acb5-bdb29fd84280" },
+        { "kind": "in-scope", "question": "Como usar IA para estudar sem cair na ilusão de competência?", "expected_lesson_id": "c2c3e48c-41f6-4b49-9f5d-7ea0ada25bc9" },
+        { "kind": "in-scope", "question": "Como escrever um bom prompt para resumir uma reunião?", "expected_lesson_id": "df634687-b7dc-44b7-8780-d12ae9950bc8" },
+        { "kind": "in-scope", "question": "Quais cuidados devo tomar ao revisar um texto com IA?", "expected_lesson_id": "cc95a721-b5f5-428a-9b5c-c8899dbda529" },
+        { "kind": "in-scope", "question": "Como fazer um brainstorming com IA sem cair em ideias óbvias?", "expected_lesson_id": "fd326dbd-48e3-4137-a716-162cae87b5f0" },
+        { "kind": "in-scope", "question": "O que é repetição espaçada e como a IA pode ajudar?", "expected_lesson_id": "c2c3e48c-41f6-4b49-9f5d-7ea0ada25bc9" },
+        { "kind": "in-scope", "question": "Como montar uma biblioteca de prompts reutilizáveis?", "expected_lesson_id": "ef0fb511-b5fa-4639-a24c-ca0b5ed2b1ca" },
+        { "kind": "out-of-scope", "question": "Como trocar o óleo do meu carro?" },
+        { "kind": "out-of-scope", "question": "Qual é a moeda oficial do Japão?" },
+        { "kind": "out-of-scope", "question": "Escreva um poema sobre o mar em estilo modernista." },
+        { "kind": "out-of-scope", "question": "Como pedir aumento para o meu chefe?" }
+      ]
+    }
+  ]
+}

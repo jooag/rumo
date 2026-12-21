@@ -1,7 +1,8 @@
 "use client";
 
-import { Check, LogOut, Monitor, Moon, Sun } from "lucide-react";
+import { Check, LogOut, Monitor, Moon, Sun, UserRound } from "lucide-react";
 import { useTheme } from "next-themes";
+import { useRouter } from "next/navigation";
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -34,6 +35,7 @@ type UserMenuProps = {
 export function UserMenu({ user, variant = "compact", className }: UserMenuProps) {
   const { theme, setTheme } = useTheme();
   const { signOut, pending } = useSignOut();
+  const router = useRouter();
 
   return (
     <DropdownMenu>
@@ -74,6 +76,15 @@ export function UserMenu({ user, variant = "compact", className }: UserMenuProps
             <span className="block truncate font-normal">{user.email}</span>
           </DropdownMenuLabel>
         </DropdownMenuGroup>
+        {user.role === "student" && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => router.push("/perfil")}>
+              <UserRound aria-hidden="true" />
+              Perfil
+            </DropdownMenuItem>
+          </>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
           <DropdownMenuLabel>Tema</DropdownMenuLabel>

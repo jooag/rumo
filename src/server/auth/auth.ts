@@ -1,12 +1,36 @@
 import "server-only";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
+import { rateLimit, resetRateLimit } from "@/server/cache/rate-limit";
 import { db } from "@/server/db";
 import * as schema from "@/server/db/schema";
 import { env } from "@/server/env";
 
 const isProd = env.NODE_ENV === "production";
+
+/**
+ * Redis-backed brute-force protection, per client IP + e-mail (SPEC M1).
+ * Fails open: if Redis is down, login keeps working (and Better Auth's
+ * built-in limiter still applies in production).
+ */
+const AUTH_LIMITS: Record<string, { limit: number; windowSeconds: number }> = {
+  "/sign-in/email": { limit: 5, windowSeconds: 60 },
+  "/sign-up/email": { limit: 3, windowSeconds: 600 },
+};
+
+/** First hop of X-Forwarded-For (set by the reverse proxy), else "local". */
+function clientIp(headers: Headers | undefined): string {
+  const xff = headers?.get("x-forwarded-for");
+  return xff?.split(",")[0]?.trim() || headers?.get("x-real-ip") || "local";
+}
+
+function authLimitKey(path: string, headers: Headers | undefined, body: unknown): string {
+  const raw = (body as { email?: unknown } | undefined)?.email;
+  const email = typeof raw === "string" ? raw.trim().toLowerCase() : "";
+  return `auth:rl:${path}:${clientIp(headers)}:${email}`;
+}
 
 export const auth = betterAuth({
   appName: "BWG Cursos",
@@ -62,6 +86,31 @@ export const auth = betterAuth({
         },
       },
     },
+  },
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      const rule = AUTH_LIMITS[ctx.path];
+      if (!rule) return;
+      const result = await rateLimit({
+        key: authLimitKey(ctx.path, ctx.headers, ctx.body),
+        limit: rule.limit,
+        windowSeconds: rule.windowSeconds,
+        failMode: "open",
+      });
+      if (!result.allowed) {
+        throw new APIError(
+          "TOO_MANY_REQUESTS",
+          { message: "Muitas tentativas. Tente novamente em instantes.", code: "RATE_LIMITED" },
+          { "Retry-After": String(result.retryAfterSeconds) },
+        );
+      }
+    }),
+    after: createAuthMiddleware(async (ctx) => {
+      // A successful sign-in clears the failure window for that IP + e-mail.
+      if (ctx.path === "/sign-in/email" && ctx.context.newSession) {
+        await resetRateLimit(authLimitKey(ctx.path, ctx.headers, ctx.body));
+      }
+    }),
   },
   rateLimit: {
     // Built-in, in-memory, production only. Per-IP+email Redis limits are

@@ -130,6 +130,8 @@ export const courses = pgTable(
     descriptionMd: text("description_md").notNull(),
     level: courseLevel("level").notNull(),
     coverUrl: text("cover_url"),
+    /** Suggested first questions for the AI tutor (answerable from the lessons). */
+    starterQuestions: text("starter_questions").array().notNull().default(sql`'{}'::text[]`),
     status: courseStatus("status").notNull().default("draft"),
     createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
     createdAt: createdAt(),

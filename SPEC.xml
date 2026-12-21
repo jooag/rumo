@@ -434,9 +434,37 @@
     </env>
   </local-dev>
 
-  <deploy phase="later" status="out of scope for now">
-    VPS behind Caddy at https://bwg.josephik.com. App container added to compose; Postgres/Redis not exposed publicly.
-    GitHub Actions deploy via SSH on push to main. Details to be specified once it runs locally.
+  <deploy phase="3" status="planned">
+    Target: VPS behind the existing Caddy at https://bwg.josephik.com.
+
+    Topology (all on the VPS, one compose project "bwg"):
+    - app: Next.js standalone build in a container (Dockerfile multi-stage: node:22-alpine deps → build → runner, output "standalone").
+      Ports NOT published; Caddy reverse-proxies bwg.josephik.com → app:3000 over the shared docker network "caddy" (external).
+      Healthcheck: GET /api/v1/health (db+redis). restart: unless-stopped.
+    - db: postgres:16-alpine, NO published ports (Caddy/ssh only), volume bwg_pgdata, internal network only.
+    - redis: redis:7-alpine, NO published ports, internal only.
+    - The host's existing Caddy (binary or container, NOT owned by this compose) terminates TLS for bwg.josephik.com
+      and proxies to the app container. Caddyfile block (user-managed):
+        bwg.josephik.com { reverse_proxy app:3000 }  — with the app compose attached to the same docker network Caddy uses.
+
+    Secrets/ops on the VPS (never in git): /opt/bwg/.env with DATABASE_URL, REDIS_URL (container names),
+    BETTER_AUTH_SECRET, BETTER_AUTH_URL=https://bwg.josephik.com, GOOGLE_GENERATIVE_AI_API_KEY,
+    TUTOR_MODEL=gemini-4-hydrogen, TUTOR_ROUTER_MODEL, TUTOR_GLOBAL_RPM, TUTOR_DAILY_CAP, SEED_PASSWORD.
+    - Postgres backup: nightly `podman exec db pg_dump -U bwg bwg | gzip > /var/backups/bwg/...` cron, 7-day retention.
+    - Logs: `podman logs`, no extra stack.
+    - No ports 80/443 changes needed (Caddy already serves josephik.com); only the DNS A record for bwg.josephik.com → VPS IP.
+
+    CI/CD (GitHub Actions, on push to main):
+    1. lint + typecheck + test (with Postgres/Redis services) + `next build` — same as ci.yml, extended with build of the app image.
+    2. On success: build image, `podman save | gzip | ssh` OR build on the VPS via git pull — DECISION: build on the VPS (simpler, slower ~2min) with podman compose build --pull; image tag = git sha.
+    3. ssh deploy: git fetch + checkout &lt;sha&gt;, podman compose up -d --build (app only), run migrations
+       (one-off container: podman compose run --rm app node scripts/migrate standalone → OR `npm run db:migrate` on host with tsx).
+       Health check curl /api/v1/health until 200 (timeout 120s); on failure: `podman compose rollback` = re-run previous sha tag (keep last 2 tags).
+    4. Secrets via GitHub Actions secrets: SSH_HOST, SSH_USER, SSH_KEY.
+
+    Rollback: previous image tag kept on the VPS; script re-tags and `compose up -d` it.
+    First-deploy checklist: DNS A record; Caddy network attach; .env on VPS; migrate + seed with production SEED_PASSWORD;
+    login smoke test; curl health; verify https + headers; run `npm run tutor:eval` once against prod.
   </deploy>
 
   <!-- ============================================================ -->
