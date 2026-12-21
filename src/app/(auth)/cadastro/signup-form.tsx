@@ -2,7 +2,6 @@
 
 import { ArrowRight, Check, Loader2 } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { AuthCard } from "@/components/layout/auth-card";
@@ -42,7 +41,6 @@ function mapSignUpError(error: { code?: string; status?: number; message?: strin
 }
 
 export function SignupForm() {
-  const router = useRouter();
   const [errors, setErrors] = useState<Errors>({});
   const [pending, setPending] = useState(false);
   const [password, setPassword] = useState("");
@@ -66,8 +64,8 @@ export function SignupForm() {
       return;
     }
     // Self-signup is always a student account.
-    router.replace("/inicio");
-    router.refresh();
+    // Full page load (see use-sign-out.ts): no client state survives an identity change.
+    window.location.replace("/inicio");
   }
 
   const strongEnough = password.length >= MIN_PASSWORD;

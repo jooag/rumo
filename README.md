@@ -431,6 +431,7 @@ O roteador e o gerador de resumos têm prompts próprios no mesmo arquivo. Os do
 - **Entradas:** todas validadas com zod. O SQL é sempre parametrizado, inclusive no dashboard. O markdown das aulas é renderizado sem HTML cru, e vídeos só são aceitos do YouTube.
 - **Cabeçalhos:** CSP, HSTS, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`.
 - **Segredos:** só em variáveis de ambiente, com o `.env` fora do git. A chave do Gemini existe só no servidor (os módulos de IA importam `server-only`). O CI usa segredos descartáveis gerados a cada execução, e o deploy usa GitHub Secrets.
+- **Isolamento entre sessões no mesmo navegador:** login, cadastro e logout recarregam a página inteira. Com `cacheComponents`, o Next mantém as telas visitadas montadas e escondidas (o `<Activity>` do React), com o estado delas. Uma troca de usuário por navegação client-side deixaria o próximo usuário de um computador compartilhado ver telas do anterior, como a conversa com o tutor. Encontramos isso testando em produção e corrigimos. O servidor nunca devolveu dados de outra conta (verificado pela API com o cookie de cada aluno); o problema era só o estado que ficava no navegador.
 - **Dados:** só fictícios.
 
 ---

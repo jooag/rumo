@@ -430,6 +430,10 @@
     <item>Markdown rendered without raw HTML (no rehype-raw); video URLs restricted to an allowlisted embed host.</item>
     <item>Security headers in next.config: CSP, X-Frame-Options/frame-ancestors, Referrer-Policy, X-Content-Type-Options.</item>
     <item>Rate limits (Redis): login, signup, tutor.</item>
+    <item>Session isolation in the browser: sign-in, sign-up and sign-out do a FULL page load (window.location), never a
+      client-side navigation. With cacheComponents, Next keeps visited routes mounted but hidden (React Activity) with their
+      state, so a client navigation would let the next person on a shared browser see the previous user's screens (e.g. tutor
+      conversations). User-scoped client components (tutor panels) are also keyed by user id.</item>
     <item>Only fictional data anywhere.</item>
   </security>
 

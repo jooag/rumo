@@ -210,7 +210,12 @@ export default async function CoursePage({ params }: PageProps<"/cursos/[slug]">
       </div>
 
       {canAccess && (
-        <TutorPanel courseId={course.id} courseTitle={course.title} starterQuestions={course.starterQuestions} />
+        <TutorPanel
+          key={`${user.id}:${course.id}`}
+          courseId={course.id}
+          courseTitle={course.title}
+          starterQuestions={course.starterQuestions}
+        />
       )}
     </div>
   );

@@ -171,6 +171,7 @@ export default async function LessonPage({ params }: PageProps<"/cursos/[slug]/a
       </article>
 
       <TutorPanel
+        key={`${session.user.id}:${course.id}`}
         courseId={course.id}
         courseTitle={course.title}
         starterQuestions={course.starterQuestions}

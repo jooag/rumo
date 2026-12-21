@@ -1,13 +1,17 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useCallback, useTransition } from "react";
 import { toast } from "sonner";
 
 import { authClient } from "@/lib/auth-client";
 
+/**
+ * Sign out, then a FULL page load to /login (not router.replace). With Cache
+ * Components, Next keeps visited routes mounted but hidden (<Activity>), with
+ * their state: a client-side navigation would let the next person who signs in
+ * on this browser see the previous user's screens (e.g. tutor conversations).
+ */
 export function useSignOut() {
-  const router = useRouter();
   const [pending, startTransition] = useTransition();
 
   const signOut = useCallback(() => {
@@ -17,10 +21,9 @@ export function useSignOut() {
         toast.error("Não foi possível sair. Tente novamente.");
         return;
       }
-      router.replace("/login");
-      router.refresh();
+      window.location.replace("/login");
     });
-  }, [router]);
+  }, []);
 
   return { signOut, pending };
 }

@@ -2,7 +2,6 @@
 
 import { ArrowRight, Loader2 } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { AuthCard, DemoAccessHint } from "@/components/layout/auth-card";
@@ -23,7 +22,6 @@ function validate(email: string, password: string): Errors {
 }
 
 export function LoginForm() {
-  const router = useRouter();
   const [errors, setErrors] = useState<Errors>({});
   const [pending, setPending] = useState(false);
 
@@ -51,8 +49,9 @@ export function LoginForm() {
     }
     const role = (data.user as { role?: string }).role;
     const home = role === "admin" ? "/admin" : "/inicio";
-    router.replace(safeReturnPath(role) ?? home);
-    router.refresh();
+    // Full page load: a new identity must not reuse client state kept from the
+    // previous session (see use-sign-out.ts).
+    window.location.replace(safeReturnPath(role) ?? home);
   }
 
   return (

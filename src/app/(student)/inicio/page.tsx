@@ -55,7 +55,7 @@ async function GlobalTutor() {
   const starters = await getGlobalTutorStarters(user.id);
   const n = progress.courses.length;
   return (
-    <TutorPanel courseId={null} courseTitle={`${n} ${n === 1 ? "curso matriculado" : "cursos matriculados"}`} starterQuestions={starters} />
+    <TutorPanel key={user.id} courseId={null} courseTitle={`${n} ${n === 1 ? "curso matriculado" : "cursos matriculados"}`} starterQuestions={starters} />
   );
 }
 

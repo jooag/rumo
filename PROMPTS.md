@@ -96,3 +96,10 @@ Tool: Claude Code (CLI). Entries are in chronological order. Each one has the pr
 
 **Follow-up (screenshot from production):** the global tutor refused "em quais cursos estou matriculado?". That is by design: no lesson contains the answer, so there is nothing to cite, and allowing citation-free answers would weaken the main anti-hallucination rule. The AI proposed showing the enrolled courses in the panel instead; I declined ("nao, nao precisa"), and the behaviour was documented in the README.
 
+## 12. Previous user's conversation showing after logout/login
+**Prompt (with a production screenshot):** "historico da conversa se manteve apos logout e login como outro aluno"
+**Triage first:** called the history API directly with each student's cookie: Rafael got 0 messages and all global messages in the DB belonged to Helena. So the server was correct, and the problem was in the browser.
+**Root cause:** with `cacheComponents`, Next 16 keeps visited routes mounted but hidden (React `<Activity>`) with their state. Login and logout used client-side navigation (`router.replace`), so Helena's `/inicio`, including the tutor panel's loaded conversation, came back when Rafael reached `/inicio`.
+**Fix:** sign-in, sign-up and sign-out now do a full page load. Tutor panels are also keyed by user id, as defense in depth.
+**Verification, honestly reported:** a Playwright script drove the same path in one tab against the build *before* and *after* the fix. Before: after logging out without a reload, the login form itself came back stuck in its old "submitting" state (same bug class). After: clean, and Rafael sees nothing of Helena's. The first version of the script passed on both builds because it used full page loads (`goto`) that hid the bug; it was rewritten to stay in one document.
+
