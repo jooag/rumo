@@ -47,14 +47,22 @@ Tool: Claude Code (CLI). Entries are in chronological order. Each one has the pr
 - **Screenshots checked by hand:** login at 1280px, the student home at 375px, and the admin dashboard in dark mode.
 - **Final checks:** typecheck, lint, 24 of 24 tests, and `next build` all pass.
 
-## 7. Choosing the Gemini model
+## 7. Phase 2 with parallel subagents, and choosing the Gemini model
+**Prompt:** "okay, go on. use subagents if wise to do so"
+**Approach:** before spawning, the main session added the one schema change everyone needed (`courses.starter_questions`) and shared contracts so agents wouldn't block each other: `canAccessCourse()`, `invalidateDashboard()`, and **stubs** for `TutorPanel` and `regenerateLessonSummary()` that the student and admin agents could call before the tutor agent had built them. Four agents, one feature each, end to end (service → API → pages → tests): student experience, admin course management, dashboard SQL + charts, AI tutor.
+**What went wrong and how it was handled:**
+- **One dev server per project:** Next 16 allows only one `next dev` per folder, so per-agent ports failed; all agents were told to share the running server and not kill it.
+- **Agents died twice mid-task:** first a usage limit, then a model-routing error when resuming. Their work was on disk and still typechecked with all tests green, so fresh agents were relaunched with an exact inventory of what each area still lacked, instead of starting over.
+- **Review caught gaps the reports glossed over:** `/admin/alunos` was an empty folder, `/perfil` and `/certificados` were missing, `/inicio` was still 100% mock data with a dead link.
+
+### Choosing the Gemini model
 **Prompts:** "with gemini 4, flash name has changed" / "the flash equivalent is hydrogen" / "search web if helium is best"
 **Approach:** Instead of guessing model names, the AI listed the models available to the key through the API, and checked which model each `-latest` alias actually runs.
 **Comparison:** A web search compared Helium and Hydrogen. Helium scores higher and is faster, but one source reports Hydrogen hallucinates less (8% vs 18%). For a tutor graded on staying grounded, hallucination rate matters most, so Hydrogen was chosen.
-**Problem found:** `gemini-4-hydrogen` never responded on the free-tier key (no response within 4 minutes, with or without streaming), while `gemini-flash-latest` (`gemini-3.8-flash`) answered in seconds. Model choice still open.
+**Problem found:** at first `gemini-4-hydrogen` never responded (no answer within 4 minutes, with or without streaming), so `gemini-flash-latest` was used meanwhile. Prompt: "hydrogen teoricamente deveria funcionar. pesquisa se por acaso nao mudou a rota da api". Testing `v1beta`, `v1alpha` and `v1` directly showed all three answering in ~2 s: the earlier timeouts were transient, not a route change. Hydrogen became the tutor model.
 
 ## 8. Deploy planning, VPS access and naming
-**Prompts:** "vamos planejando o deploy" / WireGuard config lost, "how to build another one?" / "ssh … port 22 refused" / "should we use github actions? how would it work?" / renaming ("muda pra BWG-Learning", then "Rumo").
+**Prompts:** "vamos planejando o deploy" / WireGuard config lost, "how to build another one?" / "ssh … port 22 refused" / "should we use github actions? how would it work?" / renaming the product ("muda pra algo do tipo 'Teaching'. sugira nomes" → "Rumo").
 **Approach:**
 - **WireGuard:** recovered access by adding a new peer instead of rebuilding the server (the client keypair was generated locally, so the private key never left the machine). Cloudflare's proxy IP was ruled out as the endpoint because WireGuard's UDP can't pass through it.
 - **SSH:** diagnosed from `journalctl`: `ListenAddress 10.10.0.1` failed at boot because `wg0` wasn't up yet. Fixed with a systemd drop-in that orders sshd after `wg-quick@wg0` and restarts it on failure.
@@ -64,3 +72,18 @@ Tool: Claude Code (CLI). Entries are in chronological order. Each one has the pr
 - **Spoofable rate limit:** the login limit keyed on the first `X-Forwarded-For` hop, which a client can spoof behind Cloudflare. Fixed to trust only `X-Real-IP`, which Caddy sets.
 - **Redirects:** the production build answered 200 + client redirect for logged-out pages. Added `src/proxy.ts` for real 307s, plus a safe `?next=` return path.
 - **Number formatting:** Geist Mono rendered pt-BR decimals as "18 , 3%"; dashboard numbers now use the sans font with tabular figures.
+
+## 9. Production setup on the VPS, and an outage
+**Prompt:** "pq cron ao inves de systemd no vps-setup?"
+**Result:** honest answer: no good reason, it was just shorter. Switched to a systemd timer (`Persistent=true`, logs in the journal, failures visible, and it works even on minimal images without `cron`).
+
+**Incident:** the first run of `scripts/vps-setup.sh` took the existing site (`josephik.com`) down for a few minutes. Two things passed `caddy validate` but failed for real:
+1. the host Caddyfile has `admin off`, and `systemctl reload caddy` needs that admin API;
+2. validation ran as root, but the `caddy` user couldn't create the new log file.
+**Fix:** restart instead of reload when `admin off`, pre-create the log file owned by `caddy`, and **automatically restore the previous Caddyfile if Caddy doesn't come back**, so a bad block can never take the other sites down again.
+
+## 10. CI that only passed on my machine
+**Prompt:** "entendi. para testarmos tem que fazer outro commit?"
+**Found while checking:** CI was red on GitHub. All 90 tests passed locally because the local `.env` had a Gemini key and the local DB was seeded; the GitHub runner had neither. Fix: a fixed placeholder AI key in the Vitest config (tests mock the model, so no test can ever spend real quota) and a seed step in CI. Verified first by simulating CI on a clean checkout with an empty database and no `.env`, then green on GitHub.
+**Prompt:** "pq vc mudou pra v5 no ci.yml?" — the bump to `actions/checkout@v5` / `setup-node@v5` answered a Node 20 deprecation warning in the failed run. It was bundled into the same commit without being mentioned; the AI acknowledged that and verified the tags exist.
+
