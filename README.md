@@ -376,7 +376,12 @@ Cada métrica tem cache próprio no Redis (5 min), apagado em qualquer escrita q
 | Histórico | por aluno e curso | conversa própria do aluno |
 | Sem acesso | 403 se não estiver matriculado | 403 se não tiver nenhuma matrícula |
 
-Os dois usam o mesmo pipeline, os mesmos limites e a mesma checagem de citações. No modo global, uma aula de um curso em que o aluno **não** está matriculado nunca chega ao modelo, e se o roteador devolver o id de uma delas, o servidor descarta. Na prática: a mesma pergunta ("O que é few-shot prompting?") é respondida para um aluno matriculado em *Prompting na Prática* e recusada para quem não está.
+Os dois usam o mesmo pipeline, os mesmos limites e a mesma checagem de citações. No modo global, uma aula de um curso em que o aluno **não** está matriculado nunca chega ao modelo, e se o roteador devolver o id de uma delas, o servidor descarta. Na prática, testado com o Gemini real e as contas de demonstração (cada termo aparece em um único curso):
+
+| Pergunta | Aluno em *Prompting na Prática* | Aluno em *Produtividade com IA* |
+|---|---|---|
+| "O que é chain-of-thought?" | responde, citando *Pedindo raciocínio passo a passo* | recusa |
+| "O que é a técnica Feynman?" | recusa | responde, citando *Estudando com IA sem terceirizar o aprendizado* |
 
 **Perguntas sobre a conta são recusadas de propósito.** "Em quais cursos estou matriculado?" não tem resposta em nenhuma aula, então não há trecho para citar, e o tutor diz que não sabe. Aceitar respostas sem citação para esse tipo de pergunta abriria exceção na principal proteção contra alucinação. Os dados da conta (cursos, progresso, certificados) estão nas telas do aluno; o tutor responde só sobre o conteúdo.
 

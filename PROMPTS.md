@@ -109,3 +109,9 @@ Tool: Claude Code (CLI). Entries are in chronological order. Each one has the pr
 **Fix:** sign-in, sign-up and sign-out now do a full page load. Tutor panels are also keyed by user id, as defense in depth.
 **Verification, honestly reported:** a Playwright script drove the same path in one tab against the build *before* and *after* the fix. Before: after logging out without a reload, the login form itself came back stuck in its old "submitting" state (same bug class). After: clean, and Rafael sees nothing of Helena's. The first version of the script passed on both builds because it used full page loads (`goto`) that hid the bug; it was rewritten to stay in one document.
 
+## 14. A demo example that didn't demonstrate anything
+**Prompt (production screenshot):** "me da outro exemplo" — Rafael's answer to "o que é few shot prompting?" cited a lesson from *Agentes de IA*, not *Prompting na Prática*.
+**What was wrong:** I had suggested few-shot as the example of the global tutor's scope ("one student gets an answer, the other a refusal"), and written it into the README, without checking the content. Few-shot is mentioned in two courses, and both students are enrolled in one of them. So the example didn't separate the two students, and the router also picked a lesson that only mentions it in passing.
+**Fix:** queried the DB for terms that appear in exactly one course, then tested both students against the real Gemini before claiming anything. "O que é chain-of-thought?" is answered only for Rafael, and "O que é a técnica Feynman?" only for Helena. README corrected.
+**Open:** the router choosing a passing mention over the dedicated lesson ("Few-shot: ensinando com exemplos") shows a limit of routing by summaries; the eval set has no "term mentioned in several courses" case yet.
+
