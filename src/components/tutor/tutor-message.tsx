@@ -68,10 +68,13 @@ function TypingDots() {
 export function TutorMessageView({
   message,
   currentLessonId,
+  showCourse = false,
   onNavigate,
 }: {
   message: ChatMessage;
   currentLessonId?: string;
+  /** Global tutor: citations can come from several courses, so name the course too. */
+  showCourse?: boolean;
   onNavigate?: () => void;
 }) {
   if (message.role === "user") {
@@ -97,7 +100,9 @@ export function TutorMessageView({
             <div>
               <p className="font-medium text-foreground">{message.content}</p>
               <p className="mt-1 text-xs text-muted-foreground">
-                Eu só respondo com base nas aulas deste curso. Tente reformular a pergunta ou perguntar sobre um tema das aulas.
+                {showCourse
+                  ? "Eu só respondo com base nas aulas dos cursos em que você está matriculado. Tente reformular a pergunta ou perguntar sobre um tema das aulas."
+                  : "Eu só respondo com base nas aulas deste curso. Tente reformular a pergunta ou perguntar sobre um tema das aulas."}
               </p>
             </div>
           </div>
@@ -159,7 +164,14 @@ export function TutorMessageView({
                       )}
                     >
                       <BookOpen className="size-3.5 shrink-0" aria-hidden />
-                      <span className="truncate">Aula: {c.lessonTitle}</span>
+                      {showCourse && c.courseTitle ? (
+                        <span className="flex min-w-0 flex-col leading-tight">
+                          <span className="truncate">Aula: {c.lessonTitle}</span>
+                          <span className="truncate text-[10.5px] font-normal opacity-70">{c.courseTitle}</span>
+                        </span>
+                      ) : (
+                        <span className="truncate">Aula: {c.lessonTitle}</span>
+                      )}
                       {current && <span className="shrink-0 text-[10px] font-normal opacity-80">· atual</span>}
                     </Link>
                   </li>
@@ -177,7 +189,10 @@ export function TutorMessageView({
                   {quotes.map((c) => (
                     <li key={c.lessonId} className="rounded-lg border-l-2 border-focus/50 bg-muted/50 px-2.5 py-1.5">
                       <span className="italic">“{c.quote}”</span>
-                      <span className="mt-0.5 block text-[11px] font-medium text-foreground/70">{c.lessonTitle}</span>
+                      <span className="mt-0.5 block text-[11px] font-medium text-foreground/70">
+                        {c.lessonTitle}
+                        {showCourse && c.courseTitle && <span className="font-normal"> · {c.courseTitle}</span>}
+                      </span>
                     </li>
                   ))}
                 </ul>

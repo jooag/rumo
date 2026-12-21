@@ -1,8 +1,10 @@
 "use client";
 
 /**
- * AI tutor for one course. Mounted by the course page and the lesson page.
- * Renders its own floating trigger + side sheet (≥ md) / bottom drawer (mobile).
+ * AI tutor panel. Course tutor: mounted by the course and lesson pages.
+ * Global tutor (`courseId: null`): mounted on /inicio, answers across every
+ * enrolled course. Renders its own floating trigger + side sheet (≥ md) /
+ * bottom drawer (mobile).
  */
 
 import { Sparkles } from "lucide-react";
@@ -16,7 +18,9 @@ import { TutorChat } from "./tutor-chat";
 import { useTutorChat } from "./use-tutor-chat";
 
 export type TutorPanelProps = {
-  courseId: string;
+  /** null = global tutor (every course the student is enrolled in). */
+  courseId: string | null;
+  /** Course title; for the global tutor, a label such as "Seus cursos". */
   courseTitle: string;
   starterQuestions: string[];
   /** Lesson being viewed, if any (lets the UI highlight citations to it). */
@@ -52,9 +56,12 @@ export function TutorPanel(props: TutorPanelProps) {
     [loadHistory],
   );
 
-  const body = <TutorChat {...props} chat={chat} onNavigate={() => setOpen(false)} />;
-  const title = "Tutor do curso";
-  const description = `Tire dúvidas sobre “${courseTitle}”. As respostas vêm só das aulas, com a fonte citada.`;
+  const global = courseId === null;
+  const body = <TutorChat {...props} global={global} chat={chat} onNavigate={() => setOpen(false)} />;
+  const title = global ? "Tutor dos seus cursos" : "Tutor do curso";
+  const description = global
+    ? "Tire dúvidas sobre qualquer curso em que você está matriculado. As respostas vêm só das aulas, com a fonte citada."
+    : `Tire dúvidas sobre “${courseTitle}”. As respostas vêm só das aulas, com a fonte citada.`;
 
   return (
     <>
@@ -78,7 +85,7 @@ export function TutorPanel(props: TutorPanelProps) {
             <span className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-amber-300 ring-2 ring-[color:var(--focus-from)] motion-safe:animate-pulse" />
           )}
         </span>
-        Pergunte ao tutor
+        {global ? "Pergunte sobre seus cursos" : "Pergunte ao tutor"}
       </button>
 
       {isDesktop ? (

@@ -5,7 +5,7 @@
  * `MockLanguageModelV4`s (no API calls). Creates its own users, track, course,
  * module and lessons, and removes them afterwards.
  */
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const reqHeaders = { current: new Headers() };
@@ -35,6 +35,7 @@ const { TUTOR_ANSWER_PREFIX } = await import("@/server/cache/keys");
 const { REFUSAL_MESSAGE } = await import("@/server/ai/prompts");
 const { USER_LIMIT } = await import("@/server/ai/tutor");
 const route = await import("@/app/api/v1/tutor/[courseId]/messages/route");
+const globalRoute = await import("@/app/api/v1/tutor/global/messages/route");
 
 const suffix = Date.now().toString(36);
 const STUDENT = { email: `tut.student.${suffix}@exemplo.com`, password: "senha-teste-123", name: "Aluno Tutor Teste" };
@@ -281,7 +282,7 @@ describe("grounding, refusal and persistence (full-context tier)", () => {
     const final = finalOf(events);
     expect(final?.message.refused).toBe(false);
     expect(final?.message.citations).toEqual([
-      { lessonId: LESSON_1, lessonTitle: "Janela de contexto", courseSlug: SLUG, quote: QUOTE_1 },
+      { lessonId: LESSON_1, lessonTitle: "Janela de contexto", courseSlug: SLUG, courseTitle: "Curso do Teste de Tutor", quote: QUOTE_1 },
     ]);
 
     const rows = await db.select().from(tutorMessages).where(eq(tutorMessages.courseId, courseId));
@@ -498,3 +499,178 @@ describe("per-user rate limit (20/hour, fail closed)", () => {
     await redis.unlink(key);
   });
 });
+
+describe("global tutor (scope = every enrolled course, always routed)", () => {
+  // A second course the student IS enrolled in, and a third one they are NOT.
+  const LESSON_4 = "44444444-4444-4444-8444-444444444444"; // enrolled course B
+  const LESSON_3 = "33333333-3333-4333-8333-333333333333"; // NOT enrolled (course C)
+  const CONTENT_4 = "Few-shot significa dar ao modelo alguns exemplos do formato esperado antes da tarefa.";
+  const QUOTE_4 = "dar ao modelo alguns exemplos do formato esperado";
+  const CONTENT_3 = "Conteúdo de um curso em que o aluno não está matriculado.";
+  const extraCourseIds: string[] = [];
+
+  async function addCourse(title: string, lessonId: string, content: string, enroll: boolean) {
+    const [track] = await db.select({ id: tracks.id }).from(tracks).where(eq(tracks.slug, `tut-track-${suffix}`));
+    const [c] = await db
+      .insert(courses)
+      .values({
+        trackId: track.id,
+        positionInTrack: extraCourseIds.length + 1,
+        slug: `tut-global-${extraCourseIds.length}-${suffix}`,
+        title,
+        summary: "s",
+        descriptionMd: "d",
+        level: "beginner",
+        status: "published",
+      })
+      .returning({ id: courses.id });
+    extraCourseIds.push(c.id);
+    const [m] = await db.insert(modules).values({ courseId: c.id, title: "M", position: 1 }).returning({ id: modules.id });
+    await db
+      .insert(lessons)
+      .values({ id: lessonId, moduleId: m.id, courseId: c.id, position: 1, title: `Aula de ${title}`, type: "text", contentMd: content, durationMin: 5 });
+    if (enroll) await db.insert(enrollments).values({ userId: studentId, courseId: c.id });
+  }
+
+  beforeAll(async () => {
+    await addCourse("Curso B do Tutor Global", LESSON_4, CONTENT_4, true);
+    await addCourse("Curso C Sem Matrícula", LESSON_3, CONTENT_3, false);
+  });
+
+  afterAll(async () => {
+    await db.delete(courses).where(inArray(courses.id, extraCourseIds));
+  });
+
+  beforeEach(async () => {
+    await clearTutorRows();
+    await db.delete(tutorMessages).where(and(inArray(tutorMessages.userId, [studentId, outsiderId]), isNull(tutorMessages.courseId)));
+  });
+
+  /** Records the text of every prompt the mocked model receives. */
+  function capturing<T extends object>(model: T, sink: string[]): T {
+    const m = model as unknown as { doStream?: (o: { prompt: unknown }) => unknown; doGenerate?: (o: { prompt: unknown }) => unknown };
+    for (const key of ["doStream", "doGenerate"] as const) {
+      const original = m[key]?.bind(m);
+      if (original) m[key] = (o) => (sink.push(JSON.stringify(o.prompt)), original(o));
+    }
+    return model;
+  }
+
+  it("403 NO_ENROLLMENTS for a student with no course", async () => {
+    as("outsider");
+    const req = new Request("http://localhost/api/v1/tutor/global/messages", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ message: "oi" }),
+    });
+    const res = await globalRoute.POST(req, { params: Promise.resolve({}) });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: { code: "NO_ENROLLMENTS" } });
+  });
+
+  it("routes over enrolled courses only, cites across courses, drops lessons outside the scope", async () => {
+    as("student");
+    const { startTutorTurn } = await import("@/server/ai/tutor");
+    const routerPrompts: string[] = [];
+    const answerPrompts: string[] = [];
+    // The router (wrongly) also returns a lesson from the course the student is NOT enrolled in.
+    const router = capturing(routerMock([LESSON_4, LESSON_3]), routerPrompts);
+    const answer = capturing(
+      new MockLanguageModelV4({
+        doStream: async () => ({
+          stream: objectStream({
+            status: "answered",
+            answer: "Few-shot é dar exemplos ao modelo.",
+            citations: [
+              { lesson_id: LESSON_4, quote: QUOTE_4 },
+              { lesson_id: LESSON_3, quote: "Conteúdo de um curso" },
+            ],
+          }),
+        }),
+      }),
+      answerPrompts,
+    );
+    const events = await collect(
+      startTutorTurn({
+        session: await sessionOf("student"),
+        scope: { kind: "global" },
+        message: "O que é few-shot?",
+        models: { tutor: answer, router },
+      }),
+    );
+
+    // Always routed, even though this small scope would fit in full context.
+    expect(routerPrompts).toHaveLength(1);
+    // The router catalog has the enrolled courses' lessons and never the other course's.
+    expect(routerPrompts[0]).toContain(LESSON_1);
+    expect(routerPrompts[0]).toContain(LESSON_4);
+    expect(routerPrompts[0]).not.toContain(LESSON_3);
+    // The answer prompt names the global scope and only carries in-scope lessons.
+    expect(answerPrompts[0]).toContain("dos cursos em que o aluno está matriculado");
+    expect(answerPrompts[0]).toContain(LESSON_4);
+    expect(answerPrompts[0]).not.toContain(LESSON_3);
+
+    const final = finalOf(events);
+    expect(final?.message.refused).toBe(false);
+    expect(final?.message.citations).toEqual([
+      expect.objectContaining({ lessonId: LESSON_4, courseTitle: "Curso B do Tutor Global", quote: QUOTE_4 }),
+    ]);
+
+    // Stored in the global thread (course_id NULL), not in any course thread.
+    const rows = await db
+      .select()
+      .from(tutorMessages)
+      .where(and(eq(tutorMessages.userId, studentId), isNull(tutorMessages.courseId)));
+    expect(rows.map((r) => r.role).sort()).toEqual(["assistant", "user"]);
+  });
+
+  it("refuses with the global wording when the router finds nothing", async () => {
+    as("student");
+    const { startTutorTurn } = await import("@/server/ai/tutor");
+    const { GLOBAL_REFUSAL_MESSAGE } = await import("@/server/ai/prompts");
+    const events = await collect(
+      startTutorTurn({
+        session: await sessionOf("student"),
+        scope: { kind: "global" },
+        message: "Qual é a capital da Austrália?",
+        models: { router: routerMock([]), tutor: answeredModel() },
+      }),
+    );
+    expect(finalOf(events)?.message).toMatchObject({ refused: true, content: GLOBAL_REFUSAL_MESSAGE, citations: [] });
+  });
+
+  it("keeps the global conversation separate from course conversations", async () => {
+    as("student");
+    const { startTutorTurn, listTutorHistory } = await import("@/server/ai/tutor");
+    const session = await sessionOf("student");
+    await collect(
+      startTutorTurn({
+        session,
+        scope: { kind: "global" },
+        message: "Pergunta global sobre few-shot",
+        models: {
+          router: routerMock([LESSON_4]),
+          tutor: new MockLanguageModelV4({
+            doStream: async () => ({
+              stream: objectStream({ status: "answered", answer: "ok", citations: [{ lesson_id: LESSON_4, quote: QUOTE_4 }] }),
+            }),
+          }),
+        },
+      }),
+    );
+
+    const global = await listTutorHistory(session, { kind: "global" });
+    const course = await listTutorHistory(session, { kind: "course", courseId });
+    expect(global.map((m) => m.content)).toContain("Pergunta global sobre few-shot");
+    expect(course.map((m) => m.content)).not.toContain("Pergunta global sobre few-shot");
+
+    const res = await globalRoute.GET(new Request("http://localhost/api/v1/tutor/global/messages"), {
+      params: Promise.resolve({}),
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { messages: { content: string; citations: { courseTitle: string }[] }[] };
+    const answerMsg = body.messages.find((m) => m.content === "ok");
+    expect(answerMsg?.citations[0]?.courseTitle).toBe("Curso B do Tutor Global");
+  });
+});
+

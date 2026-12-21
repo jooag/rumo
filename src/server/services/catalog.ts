@@ -407,3 +407,18 @@ export async function listEnrolledCourses(userId: string): Promise<CourseCard[]>
     sql`exists (select 1 from ${enrollments} e where e.course_id = ${courses.id} and e.user_id = ${userId})`,
   );
 }
+
+/**
+ * Starter questions for the global tutor on /inicio: one question from each of
+ * the student's enrolled (published) courses, most recently enrolled first,
+ * at most `limit`. Empty when the student has no enrollment.
+ */
+export async function getGlobalTutorStarters(userId: string, limit = 3): Promise<string[]> {
+  const rows = await db
+    .select({ questions: courses.starterQuestions })
+    .from(enrollments)
+    .innerJoin(courses, eq(courses.id, enrollments.courseId))
+    .where(and(eq(enrollments.userId, userId), eq(courses.status, "published")))
+    .orderBy(sql`${enrollments.enrolledAt} desc`);
+  return rows.flatMap((r) => r.questions.slice(0, 1)).slice(0, limit);
+}

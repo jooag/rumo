@@ -65,13 +65,18 @@ const escapeAttr = (s: string) =>
 /** A lesson body must not be able to close its own tag (prompt-injection hygiene). */
 const escapeBody = (s: string) => s.replace(/<\/?lesson\b/gi, (m) => m.replace("<", "&lt;"));
 
-/** <lesson id="…" title="…" module="…">content_md</lesson>, one per lesson. */
+/**
+ * <lesson id="…" title="…" module="…">content_md</lesson>, one per lesson.
+ * When the lessons span several courses (global tutor), each tag also carries
+ * course="…" so the model can tell courses apart.
+ */
 export function renderLessons(list: readonly ScopeLesson[]): string {
+  const multiCourse = new Set(list.map((l) => l.courseId)).size > 1;
   return list
-    .map(
-      (l) =>
-        `<lesson id="${l.id}" title="${escapeAttr(l.title)}" module="${escapeAttr(l.moduleTitle)}">\n${escapeBody(l.contentMd.trim())}\n</lesson>`,
-    )
+    .map((l) => {
+      const course = multiCourse ? ` course="${escapeAttr(l.courseTitle)}"` : "";
+      return `<lesson id="${l.id}"${course} title="${escapeAttr(l.title)}" module="${escapeAttr(l.moduleTitle)}">\n${escapeBody(l.contentMd.trim())}\n</lesson>`;
+    })
     .join("\n\n");
 }
 

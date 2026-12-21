@@ -8,10 +8,12 @@ import { PageHeader } from "@/components/layout/page-header";
 import { ProgressRing } from "@/components/layout/progress-ring";
 import { TrackBadge } from "@/components/layout/track-badge";
 import { TRACK_ORDER, getTrack, type TrackSlug } from "@/components/layout/tracks";
+import { TutorPanel } from "@/components/tutor/tutor-panel";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { requirePageUser } from "@/server/auth/guards";
+import { getGlobalTutorStarters } from "@/server/services/catalog";
 import { getMyProgress, type ContinueItem, type MyProgress } from "@/server/services/progress";
 
 export const metadata: Metadata = { title: "Início" };
@@ -33,7 +35,27 @@ export default function InicioPage() {
       <Suspense fallback={<BodySkeleton />}>
         <ProgressSections />
       </Suspense>
+
+      <Suspense fallback={null}>
+        <GlobalTutor />
+      </Suspense>
     </div>
+  );
+}
+
+/**
+ * Global tutor ("Pergunte sobre seus cursos", SPEC M4 scope=global): answers
+ * across every enrolled course. Hidden until the student enrolls somewhere
+ * (the API would answer 403 NO_ENROLLMENTS anyway).
+ */
+async function GlobalTutor() {
+  const { user } = await requirePageUser();
+  const progress = await loadProgress();
+  if (progress.courses.length === 0) return null;
+  const starters = await getGlobalTutorStarters(user.id);
+  const n = progress.courses.length;
+  return (
+    <TutorPanel courseId={null} courseTitle={`${n} ${n === 1 ? "curso matriculado" : "cursos matriculados"}`} starterQuestions={starters} />
   );
 }
 

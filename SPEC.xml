@@ -257,7 +257,22 @@
         <req>Answers stream in. Each answer shows citation chips "Aula: {title}" linking to the lesson.</req>
         <req>When content does not cover the question, show the fixed refusal: "Não encontrei isso no conteúdo deste curso, então não sei responder." with no citations.</req>
         <req>Suggested starter questions per course.</req>
+        <req>Global tutor on /inicio ("Pergunte sobre seus cursos"): same panel, scope = every course the student is
+          enrolled in; citation chips show the lesson and its course.</req>
       </ux>
+
+      <scope>
+        <kind name="course">One course. Requires enrollment (or admin); drafts only for admins. Tier chosen by size
+          (full-context for the seeded courses). History and answer cache are per user + course.</kind>
+        <kind name="global">All published courses the student is enrolled in (admin: all published courses). Always the
+          routed tier: the router picks ≤ 6 lessons across courses from their summaries, then the answer call reads them
+          in full. No enrollments → 403 "Matricule-se em um curso…". History is stored with course_id = NULL. Answer cache
+          key = sorted course ids + latest course updated_at + content version + normalized question.</kind>
+        <refusal>Course: "Não encontrei isso no conteúdo deste curso, então não sei responder." Global: "Não encontrei isso no
+          conteúdo dos seus cursos, então não sei responder."</refusal>
+        <prompt>The system prompt names the scope: «do curso "X"» or «dos cursos em que o aluno está matriculado».
+          In the global scope every lesson tag also carries course="…" so the model can tell courses apart.</prompt>
+      </scope>
 
       <retrieval decision="two-tier: full context when it fits, LLM routing over lesson summaries when it does not; no vector search">
         <lesson-summaries>
@@ -297,7 +312,7 @@
       </retrieval>
 
       <llm provider="gemini" key-env="GOOGLE_GENERATIVE_AI_API_KEY">
-        <model env="TUTOR_MODEL" note="answer calls; a Flash-class model available on the free tier (check AI Studio for the current name and limits)"/>
+        <model env="TUTOR_MODEL" note="answer calls; gemini-4-hydrogen (Flash-class; chosen over Helium for its lower reported hallucination rate)"/>
         <model env="TUTOR_ROUTER_MODEL" note="router + summary generation; may be a lighter Flash-Lite model, which has a separate free quota"/>
         <answer-schema lib="zod" note="field order matters: answer streams first, citations arrive last">
           {
@@ -306,8 +321,11 @@
             citations: { lesson_id: string, quote: string }[]   // quote = short verbatim excerpt (≤ 200 chars) supporting the answer
           }
         </answer-schema>
-        <streaming>streamObject → client renders `answer` as it arrives via useObject; citation chips appear when the object is complete.</streaming>
-        <history>Last 6 turns of tutor_messages for the user+course are sent as conversation.</history>
+        <streaming>streamText with Output.object(answer schema); the server reads partialOutputStream and sends NDJSON events
+          (start, delta, reset, final, error). The client shows the unvalidated text as it arrives with a "Conferindo as fontes"
+          hint; the final event carries the validated answer (or the refusal) and the citation chips. A not_found status never
+          streams text.</streaming>
+        <history>Last 6 turns of tutor_messages for the user + scope (course, or NULL for the global tutor) are sent as conversation.</history>
         <free-tier-notes>
           Requests per minute and per day are limited and enforced per Google Cloud project, so the Redis limits below protect
           the shared quota for all users. A 429 from Gemini shows "o tutor está ocupado, tente em instantes".
@@ -359,6 +377,8 @@
     <endpoint method="GET"    path="/me/progress"                          auth="user"/>
     <endpoint method="POST"   path="/tutor/:courseId/messages"             auth="user" note="streams; rate-limited; must be enrolled"/>
     <endpoint method="GET"    path="/tutor/:courseId/messages"             auth="user"/>
+    <endpoint method="POST"   path="/tutor/global/messages"                auth="user" note="global tutor; streams; same limits; needs ≥ 1 enrollment"/>
+    <endpoint method="GET"    path="/tutor/global/messages"                auth="user"/>
     <endpoint method="GET"    path="/admin/dashboard"                      auth="admin" note="Redis-cached"/>
     <endpoint method="GET|POST"            path="/admin/courses"           auth="admin"/>
     <endpoint method="GET|PATCH|DELETE"    path="/admin/courses/:id"       auth="admin"/>
@@ -481,8 +501,11 @@
 
   <!-- ============================================================ -->
   <extras note="ranked by value/effort; only after M1–M4 are solid">
-    <extra rank="1">Global tutor ("Pergunte sobre seus cursos"): scope = all enrolled courses, always the routed tier.</extra>
-    <extra rank="1">Certificate on course completion (page + printable view + verification code).</extra>
+    <extra rank="1" status="done">Global tutor ("Pergunte sobre seus cursos"): scope = all enrolled courses, always the routed tier (see M4 scope).</extra>
+    <extra rank="1" status="done">Certificate on course completion (page + printable view + verification code). Viewing /certificados/{code} requires login (any role).</extra>
+    <extra rank="2" status="todo">Public certificate verification: /verificar/{code} without login, showing only what a verifier needs
+      (student name, course, track, completion date, code, "válido"); unknown codes → 404; rate-limited per IP in Redis to prevent code enumeration;
+      noindex. The printable /certificados/{code} stays behind login.</extra>
     <extra rank="2">Tutor eval script with results in README.</extra>
     <extra rank="3">Streak / weekly activity on student home.</extra>
     <extra rank="4">Dashboard filter by track and date range.</extra>

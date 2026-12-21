@@ -8,6 +8,8 @@ export type TutorCitation = {
   lessonId: string;
   lessonTitle: string;
   courseSlug: string;
+  /** Shown next to the lesson in the global tutor, where citations can come from several courses. */
+  courseTitle: string;
   /** Verbatim excerpt that passed the grounding check (absent for history loaded from the DB). */
   quote?: string;
 };
@@ -22,7 +24,9 @@ export type TutorMessage = {
 };
 
 /**
- * POST /api/v1/tutor/:courseId/messages streams NDJSON, one event per line:
+ * POST /api/v1/tutor/:courseId/messages (one course) and
+ * POST /api/v1/tutor/global/messages (every enrolled course) stream NDJSON,
+ * one event per line:
  *
  *   {"type":"start","cached":false}
  *   {"type":"delta","text":"…"}      ← answer text as the model writes it (unvalidated)

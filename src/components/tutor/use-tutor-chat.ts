@@ -57,13 +57,14 @@ async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<Tut
  * provisional; the `final` event replaces it with the server-validated answer
  * (or the refusal) plus the verified citations.
  */
-export function useTutorChat(courseId: string) {
+/** `courseId` = course tutor; `null` = global tutor (every enrolled course). */
+export function useTutorChat(courseId: string | null) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState<ChatError | null>(null);
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
-  const endpoint = `/api/v1/tutor/${courseId}/messages`;
+  const endpoint = courseId ? `/api/v1/tutor/${courseId}/messages` : "/api/v1/tutor/global/messages";
 
   useEffect(() => () => abortRef.current?.abort(), []);
 

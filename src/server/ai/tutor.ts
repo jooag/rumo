@@ -1,19 +1,19 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { APICallError, Output, RetryError, streamText, type LanguageModel, type ModelMessage } from "ai";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import type { AuthSession } from "@/server/auth/guards";
 import { TUTOR_ANSWER_PREFIX } from "@/server/cache/keys";
 import { incrementDailyCounter, rateLimit } from "@/server/cache/rate-limit";
 import { redis } from "@/server/cache/redis";
 import { db } from "@/server/db";
-import { courses, lessons, tutorMessages } from "@/server/db/schema";
+import { courses, enrollments, lessons, tutorMessages } from "@/server/db/schema";
 import { env } from "@/server/env";
 import { canAccessCourse } from "@/server/services/access";
 import { chooseTier, contentVersion, loadScopeLessons, renderLessons, type ScopeLesson, type Tier } from "./context";
 import { decideAnswer, normalizeQuestion, type GroundedAnswer, type ModelAnswer } from "./grounding";
-import { ANSWER_FIELD_DESCRIPTIONS as D, BUSY_MESSAGE, buildAnswerSystemPrompt, REFUSAL_MESSAGE } from "./prompts";
+import { ANSWER_FIELD_DESCRIPTIONS as D, BUSY_MESSAGE, buildAnswerSystemPrompt, refusalMessage } from "./prompts";
 import { isAiConfigured, lowThinking, MODEL_MAX_RETRIES, tutorModel } from "./provider";
 import { routeQuestion } from "./router";
 import {
@@ -26,7 +26,8 @@ import {
 /**
  * Tutor pipeline (SPEC M4):
  *
- *   input checks → course + access → per-user limit → answer cache (first turn)
+ *   input checks → scope (one course, or every enrolled course) + access
+ *   → per-user limit → answer cache (first turn)
  *   → global RPM + daily cap → [router call if routed tier] → streamed answer
  *   → grounding check / refusal policy → persist both messages → cache
  *
@@ -83,6 +84,10 @@ function isQuotaError(err: unknown): boolean {
 
 export function mapModelError(err: unknown): TutorError {
   if (err instanceof TutorError) return err;
+  // The student closed the panel/page or pressed "Parar": not a failure, nothing to log.
+  if (["AbortError", "ResponseAborted"].includes((err as Error)?.name)) {
+    return new TutorError(502, "ABORTED", "Resposta interrompida.");
+  }
   if (isQuotaError(err)) return new TutorError(429, "MODEL_BUSY", BUSY_MESSAGE, 30);
   if (/credits are depleted|billing|API key not valid|PERMISSION_DENIED/i.test((err as Error)?.message ?? "")) {
     console.error("[tutor] model provider refused the API key (billing/permission)");
@@ -145,7 +150,8 @@ export type GroundedRun = {
 };
 
 export type GroundedRunOptions = {
-  courseTitle: string;
+  /** Course tutor: the course title. Global tutor: null (prompt names "every enrolled course"). */
+  courseTitle: string | null;
   scope: readonly ScopeLesson[];
   question: string;
   history?: ModelMessage[];
@@ -251,6 +257,72 @@ export async function runGroundedAnswer(opts: GroundedRunOptions): Promise<Groun
 
 type CourseRow = { id: string; title: string; slug: string; status: "draft" | "published"; updatedAt: Date };
 
+/** What the student is asking about: one course, or every course they are enrolled in. */
+export type TutorScopeInput = { kind: "course"; courseId: string } | { kind: "global" };
+
+/** A scope after access checks: everything the pipeline needs, nothing it must re-derive. */
+type ResolvedScope = {
+  kind: "course" | "global";
+  /** Stored in tutor_messages.course_id (NULL for the global tutor). */
+  courseId: string | null;
+  /** Course title for the prompt; null for the global tutor. */
+  courseTitle: string | null;
+  courseIds: string[];
+  includeDrafts: boolean;
+  /** Identifies the scope + its content version in the answer cache key. */
+  cacheScope: string;
+  updatedAt: Date;
+  /** SPEC M4 scope: the global tutor always uses the routed tier. */
+  forceTier?: Tier;
+};
+
+/**
+ * Global scope: published courses the student is enrolled in (admins: every
+ * published course, matching their read access to any course).
+ */
+async function resolveGlobalScope(session: AuthSession): Promise<ResolvedScope> {
+  const rows =
+    session.user.role === "admin"
+      ? await db
+          .select({ id: courses.id, updatedAt: courses.updatedAt })
+          .from(courses)
+          .where(eq(courses.status, "published"))
+      : await db
+          .select({ id: courses.id, updatedAt: courses.updatedAt })
+          .from(enrollments)
+          .innerJoin(courses, eq(courses.id, enrollments.courseId))
+          .where(and(eq(enrollments.userId, session.user.id), eq(courses.status, "published")));
+  if (rows.length === 0) {
+    throw new TutorError(403, "NO_ENROLLMENTS", "Matricule-se em um curso para conversar com o tutor.");
+  }
+  const ids = rows.map((r) => r.id).sort();
+  const updatedAt = new Date(Math.max(...rows.map((r) => r.updatedAt.getTime())));
+  return {
+    kind: "global",
+    courseId: null,
+    courseTitle: null,
+    courseIds: ids,
+    includeDrafts: false,
+    cacheScope: `global:${ids.join(",")}`,
+    updatedAt,
+    forceTier: "routed",
+  };
+}
+
+export async function resolveTutorScope(session: AuthSession, input: TutorScopeInput): Promise<ResolvedScope> {
+  if (input.kind === "global") return resolveGlobalScope(session);
+  const course = await assertTutorAccess(session, input.courseId);
+  return {
+    kind: "course",
+    courseId: course.id,
+    courseTitle: course.title,
+    courseIds: [course.id],
+    includeDrafts: course.status !== "published",
+    cacheScope: course.id,
+    updatedAt: course.updatedAt,
+  };
+}
+
 /** 404 for unknown/unpublished courses (admins may use drafts), 403 when not enrolled. */
 export async function assertTutorAccess(session: AuthSession, courseId: string): Promise<CourseRow> {
   if (!z.uuid().safeParse(courseId).success) throw new TutorError(404, "NOT_FOUND", "Curso não encontrado.");
@@ -280,9 +352,9 @@ export function validateQuestion(raw: unknown): string {
 
 type CachedAnswer = { answer: string; refused: boolean; citations: TutorCitation[] };
 
-export function answerCacheKey(courseId: string, courseUpdatedAt: Date, version: string, question: string): string {
+export function answerCacheKey(scopeKey: string, scopeUpdatedAt: Date, version: string, question: string): string {
   const h = createHash("sha256")
-    .update(`${courseId}\n${courseUpdatedAt.toISOString()}\n${version}\n${normalizeQuestion(question)}`)
+    .update(`${scopeKey}\n${scopeUpdatedAt.toISOString()}\n${version}\n${normalizeQuestion(question)}`)
     .digest("hex");
   return `${TUTOR_ANSWER_PREFIX}${h}`;
 }
@@ -305,11 +377,19 @@ async function cacheSet(key: string, value: CachedAnswer): Promise<void> {
   }
 }
 
-async function loadHistory(userId: string, courseId: string): Promise<ModelMessage[]> {
+/** Conversation filter: one course, or the global tutor's own thread (course_id IS NULL). */
+function threadFilter(userId: string, courseId: string | null) {
+  return and(
+    eq(tutorMessages.userId, userId),
+    courseId ? eq(tutorMessages.courseId, courseId) : isNull(tutorMessages.courseId),
+  );
+}
+
+async function loadHistory(userId: string, courseId: string | null): Promise<ModelMessage[]> {
   const rows = await db
     .select({ role: tutorMessages.role, content: tutorMessages.content })
     .from(tutorMessages)
-    .where(and(eq(tutorMessages.userId, userId), eq(tutorMessages.courseId, courseId)))
+    .where(threadFilter(userId, courseId))
     .orderBy(desc(tutorMessages.createdAt))
     .limit(HISTORY_MESSAGE_LIMIT);
   return rows.reverse().map((r) => ({ role: r.role, content: r.content }));
@@ -319,13 +399,16 @@ function toCitations(raw: { lesson_id: string; quote: string }[], scope: readonl
   const byId = new Map(scope.map((l) => [l.id, l]));
   return raw.flatMap((c) => {
     const l = byId.get(c.lesson_id);
-    return l ? [{ lessonId: l.id, lessonTitle: l.title, courseSlug: l.courseSlug, quote: c.quote }] : [];
+    return l
+      ? [{ lessonId: l.id, lessonTitle: l.title, courseSlug: l.courseSlug, courseTitle: l.courseTitle, quote: c.quote }]
+      : [];
   });
 }
 
 async function persistTurn(args: {
   userId: string;
-  courseId: string;
+  /** NULL for the global tutor. */
+  courseId: string | null;
   question: string;
   askedAt: Date;
   answer: CachedAnswer;
@@ -364,7 +447,10 @@ async function persistTurn(args: {
 
 export type StartTurnOptions = {
   session: AuthSession;
-  courseId: string;
+  /** Course tutor (kept for existing callers); ignored when `scope` is given. */
+  courseId?: string;
+  /** One course or the global tutor. Defaults to `{ kind: "course", courseId }`. */
+  scope?: TutorScopeInput;
   message: unknown;
   models?: GroundedRunOptions["models"];
   /** Test/eval hook: force the routed tier on a scope that would fit in full context. */
@@ -379,8 +465,9 @@ export type StartTurnOptions = {
  */
 export async function startTutorTurn(opts: StartTurnOptions): Promise<AsyncIterable<TutorStreamEvent>> {
   const question = validateQuestion(opts.message);
-  const { session, courseId } = opts;
-  const course = await assertTutorAccess(session, courseId);
+  const { session } = opts;
+  const scopeInput: TutorScopeInput = opts.scope ?? { kind: "course", courseId: opts.courseId ?? "" };
+  const target = await resolveTutorScope(session, scopeInput);
   const userId = session.user.id;
 
   const rl = await rateLimit({ key: `tutor:rl:${userId}`, ...USER_LIMIT, failMode: "closed" });
@@ -397,21 +484,21 @@ export async function startTutorTurn(opts: StartTurnOptions): Promise<AsyncItera
 
   const askedAt = new Date();
   const [history, scope] = await Promise.all([
-    loadHistory(userId, courseId),
-    loadScopeLessons([courseId], { includeDrafts: course.status !== "published" }),
+    loadHistory(userId, target.courseId),
+    loadScopeLessons(target.courseIds, { includeDrafts: target.includeDrafts }),
   ]);
 
   // Answer cache: first-turn questions only (later turns depend on the conversation).
   const cacheKey =
-    history.length === 0 ? answerCacheKey(courseId, course.updatedAt, contentVersion(scope), question) : null;
+    history.length === 0 ? answerCacheKey(target.cacheScope, target.updatedAt, contentVersion(scope), question) : null;
   const cached = cacheKey ? await cacheGet(cacheKey) : null;
 
   if (cached || scope.length === 0) {
-    const answer: CachedAnswer = cached ?? { answer: REFUSAL_MESSAGE, refused: true, citations: [] };
+    const answer: CachedAnswer = cached ?? { answer: refusalMessage(target.kind === "global"), refused: true, citations: [] };
     return (async function* () {
       yield { type: "start", cached: Boolean(cached) } as const;
       try {
-        const saved = await persistTurn({ userId, courseId, question, askedAt, answer, usage: null });
+        const saved = await persistTurn({ userId, courseId: target.courseId, question, askedAt, answer, usage: null });
         yield { type: "final", ...saved } as const;
       } catch (err) {
         console.error("[tutor] persist failed:", (err as Error)?.message);
@@ -426,13 +513,13 @@ export async function startTutorTurn(opts: StartTurnOptions): Promise<AsyncItera
 
   return streamTurn({
     question,
-    course,
+    target,
     scope,
     history,
     userId,
     askedAt,
     cacheKey,
-    forceTier: opts.forceTier,
+    forceTier: opts.forceTier ?? target.forceTier,
     models: opts.models,
     abortSignal: opts.abortSignal,
   });
@@ -440,7 +527,7 @@ export async function startTutorTurn(opts: StartTurnOptions): Promise<AsyncItera
 
 async function* streamTurn(args: {
   question: string;
-  course: CourseRow;
+  target: ResolvedScope;
   scope: ScopeLesson[];
   history: ModelMessage[];
   userId: string;
@@ -464,7 +551,7 @@ async function* streamTurn(args: {
   let done = false;
   let outcome: { run?: GroundedRun; error?: TutorError } = {};
   const work = runGroundedAnswer({
-    courseTitle: args.course.title,
+    courseTitle: args.target.courseTitle,
     scope: args.scope,
     question: args.question,
     history: args.history,
@@ -506,14 +593,15 @@ async function* streamTurn(args: {
 
   const { grounded, usage } = outcome.run;
   const answer: CachedAnswer = {
-    answer: grounded.answer,
+    // Grounding writes the course refusal; the global tutor words it for "your courses".
+    answer: grounded.refused ? refusalMessage(args.target.kind === "global") : grounded.answer,
     refused: grounded.refused,
     citations: toCitations(grounded.citations, args.scope),
   };
   try {
     const saved = await persistTurn({
       userId: args.userId,
-      courseId: args.course.id,
+      courseId: args.target.courseId,
       question: args.question,
       askedAt: args.askedAt,
       answer,
@@ -537,12 +625,16 @@ async function* streamTurn(args: {
 
 export const HISTORY_PAGE = 50;
 
-export async function listTutorHistory(session: AuthSession, courseId: string): Promise<TutorMessage[]> {
-  await assertTutorAccess(session, courseId);
+export async function listTutorHistory(
+  session: AuthSession,
+  input: TutorScopeInput | string,
+): Promise<TutorMessage[]> {
+  const scopeInput: TutorScopeInput = typeof input === "string" ? { kind: "course", courseId: input } : input;
+  const target = await resolveTutorScope(session, scopeInput);
   const rows = await db
     .select()
     .from(tutorMessages)
-    .where(and(eq(tutorMessages.userId, session.user.id), eq(tutorMessages.courseId, courseId)))
+    .where(threadFilter(session.user.id, target.courseId))
     .orderBy(desc(tutorMessages.createdAt))
     .limit(HISTORY_PAGE);
   rows.reverse();
@@ -550,7 +642,7 @@ export async function listTutorHistory(session: AuthSession, courseId: string): 
   const ids = [...new Set(rows.flatMap((r) => r.citedLessonIds))];
   const cited = ids.length
     ? await db
-        .select({ id: lessons.id, title: lessons.title, slug: courses.slug })
+        .select({ id: lessons.id, title: lessons.title, slug: courses.slug, courseTitle: courses.title })
         .from(lessons)
         .innerJoin(courses, eq(courses.id, lessons.courseId))
         .where(inArray(lessons.id, ids))
@@ -565,7 +657,7 @@ export async function listTutorHistory(session: AuthSession, courseId: string): 
     createdAt: r.createdAt.toISOString(),
     citations: r.citedLessonIds.flatMap((id) => {
       const c = byId.get(id);
-      return c ? [{ lessonId: c.id, lessonTitle: c.title, courseSlug: c.slug }] : [];
+      return c ? [{ lessonId: c.id, lessonTitle: c.title, courseSlug: c.slug, courseTitle: c.courseTitle }] : [];
     }),
   }));
 }

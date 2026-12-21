@@ -55,11 +55,13 @@ function ErrorBanner({ error, onDismiss }: { error: ChatError; onDismiss: () => 
 
 function EmptyState({
   courseTitle,
+  global,
   starterQuestions,
   onPick,
   disabled,
 }: {
   courseTitle: string;
+  global: boolean;
   starterQuestions: string[];
   onPick: (q: string) => void;
   disabled: boolean;
@@ -71,10 +73,19 @@ function EmptyState({
         <div className="relative flex items-start gap-3">
           <TutorAvatar className="size-10" />
           <div className="min-w-0">
-            <p className="font-medium">Olá! Sou o tutor deste curso.</p>
+            <p className="font-medium">{global ? "Olá! Sou o tutor dos seus cursos." : "Olá! Sou o tutor deste curso."}</p>
             <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-              Pergunte qualquer coisa sobre <span className="font-medium text-foreground">{courseTitle}</span>. Eu respondo só
-              com o que está nas aulas e mostro de qual aula veio cada resposta.
+              {global ? (
+                <>
+                  Pergunte sobre <span className="font-medium text-foreground">qualquer curso em que você está matriculado</span>.
+                  Eu encontro as aulas certas, respondo só com o que está nelas e mostro de qual aula e curso veio cada resposta.
+                </>
+              ) : (
+                <>
+                  Pergunte qualquer coisa sobre <span className="font-medium text-foreground">{courseTitle}</span>. Eu respondo só
+                  com o que está nas aulas e mostro de qual aula veio cada resposta.
+                </>
+              )}
             </p>
           </div>
         </div>
@@ -121,12 +132,15 @@ function HistorySkeleton() {
 
 export function TutorChat({
   courseTitle,
+  global = false,
   starterQuestions,
   currentLessonId,
   chat,
   onNavigate,
 }: {
   courseTitle: string;
+  /** Global tutor: header/empty-state copy and citation chips that name the course. */
+  global?: boolean;
   starterQuestions: string[];
   currentLessonId?: string;
   chat: Chat;
@@ -172,7 +186,7 @@ export function TutorChat({
       <header className="flex shrink-0 items-center gap-3 border-b px-4 py-3 pr-12">
         <TutorAvatar className="size-9" />
         <div className="min-w-0">
-          <p className="text-sm leading-tight font-semibold">Tutor do curso</p>
+          <p className="text-sm leading-tight font-semibold">{global ? "Tutor dos seus cursos" : "Tutor do curso"}</p>
           <p className="truncate text-xs text-muted-foreground">{courseTitle}</p>
         </div>
       </header>
@@ -192,6 +206,7 @@ export function TutorChat({
         ) : messages.length === 0 ? (
           <EmptyState
             courseTitle={courseTitle}
+            global={global}
             starterQuestions={starterQuestions}
             onPick={(q) => void submit(q)}
             disabled={streaming}
@@ -200,7 +215,7 @@ export function TutorChat({
           <ol className="mt-auto flex flex-col gap-4 px-4 py-4">
             {messages.map((m) => (
               <li key={m.id}>
-                <TutorMessageView message={m} currentLessonId={currentLessonId} onNavigate={onNavigate} />
+                <TutorMessageView message={m} currentLessonId={currentLessonId} showCourse={global} onNavigate={onNavigate} />
               </li>
             ))}
           </ol>
