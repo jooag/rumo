@@ -3,6 +3,7 @@
 import { useCallback, useTransition } from "react";
 import { toast } from "sonner";
 
+import { useT } from "@/i18n/client";
 import { authClient } from "@/lib/auth-client";
 
 /**
@@ -13,17 +14,18 @@ import { authClient } from "@/lib/auth-client";
  */
 export function useSignOut() {
   const [pending, startTransition] = useTransition();
+  const t = useT();
 
   const signOut = useCallback(() => {
     startTransition(async () => {
       const { error } = await authClient.signOut();
       if (error) {
-        toast.error("Não foi possível sair. Tente novamente.");
+        toast.error(t("Não foi possível sair. Tente novamente."));
         return;
       }
       window.location.replace("/login");
     });
-  }, []);
+  }, [t]);
 
   return { signOut, pending };
 }

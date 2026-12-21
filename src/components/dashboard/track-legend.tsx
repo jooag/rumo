@@ -1,10 +1,12 @@
 import { getTrack } from "@/components/layout/tracks";
+import { getLocale } from "@/i18n/server";
 import type { TrackEnrollments } from "@/server/services/dashboard";
 
 import { formatInt, formatPct, TRACK_COLOR } from "./format";
 
 /** Legend + values for the track donut (identity never relies on color alone). */
-export function TrackLegend({ data }: { data: TrackEnrollments[] }) {
+export async function TrackLegend({ data }: { data: TrackEnrollments[] }) {
+  const locale = await getLocale();
   return (
     <ul className="w-full space-y-2.5">
       {data.map((t) => {
@@ -18,9 +20,9 @@ export function TrackLegend({ data }: { data: TrackEnrollments[] }) {
             />
             <Icon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
             <span className="flex-1 truncate">{t.name}</span>
-            <span className="font-medium tabular-nums">{formatInt(t.enrollments)}</span>
+            <span className="font-medium tabular-nums">{formatInt(t.enrollments, locale)}</span>
             <span className="w-10 text-right text-xs text-muted-foreground tabular-nums">
-              {formatPct(t.share)}
+              {formatPct(t.share, locale)}
             </span>
           </li>
         );

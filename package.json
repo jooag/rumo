@@ -14,6 +14,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.ts",
     "db:seed": "tsx scripts/seed.ts",
+    "db:translations": "tsx scripts/apply-translations.ts",
     "db:studio": "drizzle-kit studio",
     "ai:summaries": "tsx scripts/generate-summaries.ts",
     "tutor:eval": "tsx scripts/tutor-eval.ts"

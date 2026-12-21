@@ -12,6 +12,7 @@ import {
 
 import { Stagger, StaggerItem } from "@/components/layout/motion";
 import { cn } from "@/lib/utils";
+import { getLocale, getT } from "@/i18n/server";
 import type { DashboardKpis } from "@/server/services/dashboard";
 
 import { type Delta, formatInt, formatPct1, relativeDelta } from "./format";
@@ -32,41 +33,47 @@ const TREND_STYLE: Record<Delta["trend"], { className: string; icon: LucideIcon 
   new: { className: "text-success", icon: Sparkles },
 };
 
-export function KpiCards({ kpis }: { kpis: DashboardKpis }) {
+export async function KpiCards({ kpis }: { kpis: DashboardKpis }) {
+  const [t, locale] = await Promise.all([getT(), getLocale()]);
+  const int = (n: number) => formatInt(n, locale);
+  const delta = (current: number, previous: number) => relativeDelta(current, previous, locale, t("novo"));
   const items: Kpi[] = [
     {
-      label: "Matrículas",
-      value: formatInt(kpis.totalEnrollments),
+      label: t("Matrículas"),
+      value: int(kpis.totalEnrollments),
       icon: GraduationCap,
-      note: `${formatInt(kpis.enrollmentsLast30d)} nos últimos 30 dias`,
+      note: t("{n} nos últimos 30 dias", { n: int(kpis.enrollmentsLast30d) }),
       delta: {
-        ...relativeDelta(kpis.enrollmentsLast30d, kpis.enrollmentsPrev30d),
-        period: "vs. 30 dias anteriores",
+        ...delta(kpis.enrollmentsLast30d, kpis.enrollmentsPrev30d),
+        period: t("vs. 30 dias anteriores"),
       },
     },
     {
-      label: "Alunos ativos (7 dias)",
-      value: formatInt(kpis.activeStudents7d),
+      label: t("Alunos ativos (7 dias)"),
+      value: int(kpis.activeStudents7d),
       icon: Users,
       delta: {
-        ...relativeDelta(kpis.activeStudents7d, kpis.activeStudentsPrev7d),
-        period: "vs. semana anterior",
+        ...delta(kpis.activeStudents7d, kpis.activeStudentsPrev7d),
+        period: t("vs. semana anterior"),
       },
     },
     {
-      label: "Taxa de conclusão",
-      value: formatPct1(kpis.completionRate),
+      label: t("Taxa de conclusão"),
+      value: formatPct1(kpis.completionRate, locale),
       icon: TrendingUp,
-      note: `${formatInt(kpis.completedEnrollments)} de ${formatInt(kpis.totalEnrollments)} matrículas concluídas`,
+      note: t("{n} de {total} matrículas concluídas", {
+        n: int(kpis.completedEnrollments),
+        total: int(kpis.totalEnrollments),
+      }),
     },
     {
-      label: "Aulas concluídas",
-      value: formatInt(kpis.lessonsCompleted),
+      label: t("Aulas concluídas"),
+      value: int(kpis.lessonsCompleted),
       icon: BookOpenCheck,
-      note: `${formatInt(kpis.lessonsCompletedLast30d)} nos últimos 30 dias`,
+      note: t("{n} nos últimos 30 dias", { n: int(kpis.lessonsCompletedLast30d) }),
       delta: {
-        ...relativeDelta(kpis.lessonsCompletedLast30d, kpis.lessonsCompletedPrev30d),
-        period: "vs. 30 dias anteriores",
+        ...delta(kpis.lessonsCompletedLast30d, kpis.lessonsCompletedPrev30d),
+        period: t("vs. 30 dias anteriores"),
       },
     },
   ];

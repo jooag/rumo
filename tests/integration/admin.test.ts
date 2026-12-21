@@ -7,12 +7,21 @@ import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const reqHeaders = { current: new Headers() };
+/** Content locale seen by the services (the rumo-locale cookie). */
+const reqLocale = { current: undefined as "pt" | "en" | undefined };
 
 vi.mock("next/headers", () => ({
   headers: async () => reqHeaders.current,
-  cookies: async () => ({ get: () => undefined, getAll: () => [], set: () => {}, delete: () => {}, has: () => false }),
+  cookies: async () => ({
+    get: (name: string) => (name === "rumo-locale" && reqLocale.current ? { value: reqLocale.current } : undefined),
+    getAll: () => [],
+    set: () => {},
+    delete: () => {},
+    has: () => false,
+  }),
 }));
 vi.mock("next/navigation", () => ({
+  unstable_rethrow: () => {},
   redirect: (url: string) => {
     throw new Error(`REDIRECT:${url}`);
   },
@@ -47,7 +56,7 @@ async function signIn(email: string, password: string): Promise<string> {
   return res.headers.getSetCookie().find((c) => c.includes("session_token"))!.split(";")[0];
 }
 
-function as(who: "anon" | "student" | "admin") {
+function as(who: "anon" | "student" | "admin" | "guest" | "guest2") {
   reqHeaders.current = new Headers(who === "anon" ? {} : { cookie: cookieFor[who] });
 }
 
@@ -76,7 +85,10 @@ afterAll(async () => {
   await db.delete(user).where(inArray(user.email, [STUDENT.email, ADMIN.email]));
 });
 
-beforeEach(() => as("anon"));
+beforeEach(() => {
+  as("anon");
+  reqLocale.current = undefined;
+});
 
 describe("authorization", () => {
   const endpoints: Array<[string, unknown, string]> = [
@@ -277,5 +289,144 @@ describe("students", () => {
     expect(data.items[0]).toMatchObject({ email: STUDENT.email, enrollments: 0, completedCourses: 0, courses: [] });
     expect(data.page).toBe(1);
     expect(data.stats.students).toBeGreaterThan(0);
+  });
+});
+
+describe("localized editing", () => {
+  it("writes *_en columns when the locale is English; creates fill both languages", async () => {
+    as("admin");
+    let res = await call(coursesRoute.POST, "POST", {
+      body: { title: `Curso Bilíngue ${suffix}`, track: "flow", level: "beginner", summary: "Resumo pt" },
+    });
+    expect(res.status).toBe(201);
+    const { course } = await res.json();
+    createdCourseIds.push(course.id);
+    let [row] = await db.select().from(courses).where(eq(courses.id, course.id));
+    expect(row).toMatchObject({ title: `Curso Bilíngue ${suffix}`, titleEn: `Curso Bilíngue ${suffix}`, summaryEn: "Resumo pt" });
+
+    res = await call(modulesRoute.POST, "POST", { body: { courseId: course.id, title: "Módulo um" } });
+    const mod = (await res.json()).module;
+    res = await call(lessonsRoute.POST, "POST", {
+      body: { moduleId: mod.id, title: "Aula um", type: "text", contentMd: "Conteúdo", durationMin: 5 },
+    });
+    const lesson = (await res.json()).lesson;
+    const [lrow] = await db.select().from(lessons).where(eq(lessons.id, lesson.id));
+    expect(lrow).toMatchObject({ titleEn: "Aula um", contentMdEn: "Conteúdo" });
+
+    reqLocale.current = "en";
+    res = await call(courseRoute.PATCH, "PATCH", { id: course.id, body: { title: `Bilingual Course ${suffix}` } });
+    expect(res.status).toBe(200);
+    expect((await res.json()).course.title).toBe(`Bilingual Course ${suffix}`);
+    [row] = await db.select().from(courses).where(eq(courses.id, course.id));
+    expect(row.title).toBe(`Curso Bilíngue ${suffix}`);
+    expect(row.titleEn).toBe(`Bilingual Course ${suffix}`);
+
+    expect((await call(moduleRoute.PATCH, "PATCH", { id: mod.id, body: { title: "Module one" } })).status).toBe(200);
+    regenerate.mockClear();
+    expect((await call(lessonRoute.PATCH, "PATCH", { id: lesson.id, body: { title: "Lesson one" } })).status).toBe(200);
+    expect(regenerate).not.toHaveBeenCalled(); // the AI summary follows the Portuguese source
+    const [mrow] = await db.select().from(modules).where(eq(modules.id, mod.id));
+    expect(mrow).toMatchObject({ title: "Módulo um", titleEn: "Module one" });
+
+    res = await call(courseRoute.GET, "GET", { id: course.id });
+    const tree = (await res.json()).course;
+    expect(tree.title).toBe(`Bilingual Course ${suffix}`);
+    expect(tree.modules[0].title).toBe("Module one");
+    expect(tree.modules[0].lessons[0].title).toBe("Lesson one");
+
+    reqLocale.current = "pt";
+    res = await call(courseRoute.GET, "GET", { id: course.id });
+    expect((await res.json()).course.title).toBe(`Curso Bilíngue ${suffix}`);
+  });
+});
+
+describe("demo guest admins", () => {
+  const GUEST = { email: `adm.guest.${suffix}@exemplo.com`, password: "senha-teste-123", name: "Visitante" };
+  const GUEST2 = { email: `adm.guest2.${suffix}@exemplo.com`, password: "senha-teste-123", name: "Visitante 2" };
+
+  beforeAll(async () => {
+    for (const g of [GUEST, GUEST2]) {
+      await auth.api.signUpEmail({ body: g });
+      await db.update(user).set({ role: "admin", isGuest: true }).where(eq(user.email, g.email));
+    }
+    cookieFor.guest = await signIn(GUEST.email, GUEST.password);
+    cookieFor.guest2 = await signIn(GUEST2.email, GUEST2.password);
+  });
+
+  afterAll(async () => {
+    const guests = await db.select({ id: user.id }).from(user).where(inArray(user.email, [GUEST.email, GUEST2.email]));
+    if (guests.length) await db.delete(courses).where(inArray(courses.createdBy, guests.map((g) => g.id)));
+    await db.delete(user).where(inArray(user.email, [GUEST.email, GUEST2.email]));
+  });
+
+  it("edit only their own courses, never publish, and don't see other guests' drafts", async () => {
+    // A course from a real admin: visible to guests, but read-only for them.
+    as("admin");
+    let res = await call(coursesRoute.POST, "POST", {
+      body: { title: `Curso Real ${suffix}`, track: "focus", level: "beginner" },
+    });
+    const real = (await res.json()).course;
+    createdCourseIds.push(real.id);
+    res = await call(modulesRoute.POST, "POST", { body: { courseId: real.id, title: "Módulo real" } });
+    const realModule = (await res.json()).module;
+
+    as("guest");
+    res = await call(courseRoute.PATCH, "PATCH", { id: real.id, body: { title: "Hackeado" } });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({
+      error: { code: "DEMO_READ_ONLY", message: "Na demonstração, só é possível editar cursos criados por você." },
+    });
+    expect((await call(modulesRoute.POST, "POST", { body: { courseId: real.id, title: "Novo módulo" } })).status).toBe(403);
+    expect((await call(moduleRoute.PATCH, "PATCH", { id: realModule.id, body: { title: "Outro" } })).status).toBe(403);
+    expect((await call(moduleRoute.DELETE, "DELETE", { id: realModule.id })).status).toBe(403);
+    expect(
+      (await call(courseRoute.DELETE, "DELETE", { id: real.id, query: `confirm=${real.slug}` })).status,
+    ).toBe(403);
+
+    // Their own course: editable, but publishing is disabled.
+    res = await call(coursesRoute.POST, "POST", {
+      body: { title: `Curso do Visitante ${suffix}`, track: "flow", level: "beginner" },
+    });
+    expect(res.status).toBe(201);
+    const own = (await res.json()).course;
+    expect((await call(courseRoute.PATCH, "PATCH", { id: own.id, body: { summary: "Meu resumo" } })).status).toBe(200);
+    res = await call(modulesRoute.POST, "POST", { body: { courseId: own.id, title: "Meu módulo" } });
+    expect(res.status).toBe(201);
+    const ownModule = (await res.json()).module;
+    res = await call(lessonsRoute.POST, "POST", {
+      body: { moduleId: ownModule.id, title: "Minha aula", type: "text", contentMd: "Texto", durationMin: 3 },
+    });
+    expect(res.status).toBe(201);
+    res = await call(courseRoute.PATCH, "PATCH", { id: own.id, body: { status: "published" } });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({
+      error: { code: "DEMO_READ_ONLY", message: "Na demonstração, publicar cursos está desabilitado." },
+    });
+
+    let list = (await (await call(coursesRoute.GET, "GET")).json()).courses as Array<{ id: string }>;
+    expect(list.map((c) => c.id)).toEqual(expect.arrayContaining([real.id, own.id]));
+
+    // Another guest sees the real course but not the first guest's draft.
+    as("guest2");
+    list = (await (await call(coursesRoute.GET, "GET")).json()).courses;
+    expect(list.some((c) => c.id === real.id)).toBe(true);
+    expect(list.some((c) => c.id === own.id)).toBe(false);
+    expect((await call(courseRoute.GET, "GET", { id: own.id })).status).toBe(404);
+
+    // Real admins are unaffected and still see the guest's draft.
+    as("admin");
+    list = (await (await call(coursesRoute.GET, "GET")).json()).courses;
+    expect(list.some((c) => c.id === own.id)).toBe(true);
+    expect((await call(courseRoute.PATCH, "PATCH", { id: own.id, body: { title: `Revisado ${suffix}` } })).status).toBe(
+      200,
+    );
+  });
+
+  it("are left out of the admin student list", async () => {
+    await db.update(user).set({ role: "student" }).where(eq(user.email, GUEST2.email));
+    as("admin");
+    const req = new Request(`http://localhost/api/v1/admin/students?q=${encodeURIComponent(GUEST2.email)}`);
+    const res = await (studentsRoute.GET as unknown as (r: Request, c: unknown) => Promise<Response>)(req, {});
+    expect((await res.json()).total).toBe(0);
   });
 });

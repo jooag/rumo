@@ -3,6 +3,7 @@
 import { Sparkles } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 
+import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 
 import { Logo } from "./logo";
@@ -13,6 +14,7 @@ const progress = { flow: 100, focus: 62, mastery: 18 } as const;
 /** Desktop-only brand side of the auth screens: the Flow → Focus → Mastery journey. */
 export function AuthBrandPanel() {
   const reduceMotion = useReducedMotion();
+  const tr = useT();
   return (
     <div className="dark relative isolate flex h-full flex-col overflow-hidden bg-[oklch(0.15_0.02_270)] p-10 text-white xl:p-14">
       {/* Ambient track glows */}
@@ -33,7 +35,7 @@ export function AuthBrandPanel() {
           className="mb-4 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-white/85 ring-1 ring-white/15 backdrop-blur"
         >
           <Sparkles className="size-3.5" aria-hidden="true" />
-          Com tutor de IA que cita as aulas
+          {tr("Com tutor de IA que cita as aulas")}
         </motion.p>
         <motion.h2
           initial={{ opacity: 0, y: 12 }}
@@ -41,7 +43,8 @@ export function AuthBrandPanel() {
           transition={{ duration: 0.6, delay: 0.05 }}
           className="text-4xl leading-[1.1] font-semibold tracking-tight text-balance xl:text-5xl"
         >
-          Aprenda em trilhas, <span className="text-gradient-brand">do primeiro passo à maestria.</span>
+          {tr("Aprenda em trilhas,")}{" "}
+          <span className="text-gradient-brand">{tr("do primeiro passo à maestria.")}</span>
         </motion.h2>
         <motion.p
           initial={{ opacity: 0, y: 12 }}
@@ -49,10 +52,10 @@ export function AuthBrandPanel() {
           transition={{ duration: 0.6, delay: 0.12 }}
           className="mt-4 text-base text-pretty text-white/70"
         >
-          Três trilhas, um caminho claro. Acompanhe seu progresso aula a aula e tire dúvidas a qualquer momento.
+          {tr("Três trilhas, um caminho claro. Acompanhe seu progresso aula a aula e tire dúvidas a qualquer momento.")}
         </motion.p>
 
-        <ol className="mt-10 space-y-3" aria-label="As três trilhas">
+        <ol className="mt-10 space-y-3" aria-label={tr("As três trilhas")}>
           {TRACK_ORDER.map((slug, i) => {
             const t = TRACKS[slug];
             const Icon = t.icon;
@@ -73,7 +76,7 @@ export function AuthBrandPanel() {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">{t.name}</span>
-                  <span className="block truncate text-sm text-white/65">{t.tagline}</span>
+                  <span className="block truncate text-sm text-white/65">{tr(t.tagline)}</span>
                 </span>
                 <span className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-white/10 xl:block" aria-hidden="true">
                   <motion.span
@@ -94,7 +97,7 @@ export function AuthBrandPanel() {
       </div>
 
       <p className="text-xs text-white/50">
-        Rumo · Projeto demonstrativo com dados fictícios.
+        {tr("Rumo · Projeto demonstrativo com dados fictícios.")}
       </p>
     </div>
   );

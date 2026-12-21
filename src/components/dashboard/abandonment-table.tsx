@@ -2,12 +2,16 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { TrackBadge } from "@/components/layout/track-badge";
 import { TRACKS } from "@/components/layout/tracks";
 import { cn } from "@/lib/utils";
+import { getLocale, getT } from "@/i18n/server";
+import type { Locale } from "@/i18n/config";
+import type { T } from "@/i18n/translate";
 import type { AbandonmentRow } from "@/server/services/dashboard";
 
 import { formatInt, formatPct } from "./format";
 
 /** Top-10 abandonment points. ≥ lg: table; below: stacked list (no horizontal scrolling). */
-export function AbandonmentTable({ rows }: { rows: AbandonmentRow[] }) {
+export async function AbandonmentTable({ rows }: { rows: AbandonmentRow[] }) {
+  const [t, locale] = await Promise.all([getT(), getLocale()]);
   return (
     <>
       {/* ≥ lg: table */}
@@ -16,10 +20,10 @@ export function AbandonmentTable({ rows }: { rows: AbandonmentRow[] }) {
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead className="w-10 text-muted-foreground">#</TableHead>
-              <TableHead>Aula</TableHead>
-              <TableHead>Curso</TableHead>
-              <TableHead className="text-right">Alunos</TableHead>
-              <TableHead className="w-44">% do curso</TableHead>
+              <TableHead>{t("Aula")}</TableHead>
+              <TableHead>{t("Curso")}</TableHead>
+              <TableHead className="text-right">{t("Alunos")}</TableHead>
+              <TableHead className="w-44">{t("% do curso")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -30,7 +34,7 @@ export function AbandonmentTable({ rows }: { rows: AbandonmentRow[] }) {
                 </TableCell>
                 <TableCell className="max-w-72 whitespace-normal">
                   <p className="font-medium text-pretty">{r.lessonTitle}</p>
-                  <p className="text-xs text-muted-foreground">Aula {r.lessonNumber}</p>
+                  <p className="text-xs text-muted-foreground">{t("Aula {n}", { n: r.lessonNumber })}</p>
                 </TableCell>
                 <TableCell className="max-w-64 whitespace-normal">
                   <div className="flex flex-col items-start gap-1">
@@ -39,10 +43,10 @@ export function AbandonmentTable({ rows }: { rows: AbandonmentRow[] }) {
                   </div>
                 </TableCell>
                 <TableCell className="text-right font-semibold tabular-nums">
-                  {formatInt(r.abandoned)}
+                  {formatInt(r.abandoned, locale)}
                 </TableCell>
                 <TableCell>
-                  <RateBar row={r} />
+                  <RateBar row={r} t={t} locale={locale} />
                 </TableCell>
               </TableRow>
             ))}
@@ -62,15 +66,17 @@ export function AbandonmentTable({ rows }: { rows: AbandonmentRow[] }) {
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                 <TrackBadge track={r.track} />
                 <span className="text-pretty">
-                  {r.courseTitle} · Aula {r.lessonNumber}
+                  {r.courseTitle} · {t("Aula {n}", { n: r.lessonNumber })}
                 </span>
               </div>
               <div className="flex items-center gap-3">
                 <span className="text-sm font-semibold tabular-nums">
-                  {formatInt(r.abandoned)}{" "}
-                  <span className="font-sans text-xs font-normal text-muted-foreground">alunos</span>
+                  {formatInt(r.abandoned, locale)}{" "}
+                  <span className="font-sans text-xs font-normal text-muted-foreground">
+                    {r.abandoned === 1 ? t("aluno") : t("alunos")}
+                  </span>
                 </span>
-                <RateBar row={r} className="flex-1" />
+                <RateBar row={r} t={t} locale={locale} className="flex-1" />
               </div>
             </div>
           </li>
@@ -80,16 +86,19 @@ export function AbandonmentTable({ rows }: { rows: AbandonmentRow[] }) {
   );
 }
 
-function RateBar({ row, className }: { row: AbandonmentRow; className?: string }) {
+function RateBar({ row, t, locale, className }: { row: AbandonmentRow; t: T; locale: Locale; className?: string }) {
   return (
     <div
       className={cn(TRACKS[row.track].scope, "flex items-center gap-2", className)}
-      title={`${formatInt(row.abandoned)} de ${formatInt(row.courseEnrollments)} matrículas`}
+      title={t("{n} de {total} matrículas", {
+        n: formatInt(row.abandoned, locale),
+        total: formatInt(row.courseEnrollments, locale),
+      })}
     >
       <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-track-soft">
         <div className="h-full rounded-full bg-track" style={{ width: `${Math.min(row.rate, 1) * 100}%` }} />
       </div>
-      <span className="w-10 text-right text-xs tabular-nums">{formatPct(row.rate)}</span>
+      <span className="w-10 text-right text-xs tabular-nums">{formatPct(row.rate, locale)}</span>
     </div>
   );
 }

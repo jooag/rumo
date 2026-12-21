@@ -1,9 +1,11 @@
+import { getT } from "@/i18n/server";
 import { cn } from "@/lib/utils";
 
-import { LEVEL_BARS, LEVEL_LABEL, type Level } from "./labels";
+import { LEVEL_BARS, levelLabel, type Level } from "./labels";
 
 /** "▮▮▯ Intermediário" — signal-bars level indicator. */
-export function LevelIndicator({ level, className }: { level: Level; className?: string }) {
+export async function LevelIndicator({ level, className }: { level: Level; className?: string }) {
+  const t = await getT();
   const bars = LEVEL_BARS[level];
   return (
     <span className={cn("inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground", className)}>
@@ -16,7 +18,7 @@ export function LevelIndicator({ level, className }: { level: Level; className?:
           />
         ))}
       </span>
-      {LEVEL_LABEL[level]}
+      {levelLabel(t, level)}
     </span>
   );
 }

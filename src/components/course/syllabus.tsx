@@ -1,9 +1,11 @@
 import { Check, Lock } from "lucide-react";
 import Link from "next/link";
 
+import { getLocale, getT } from "@/i18n/server";
+import { makeT, type T } from "@/i18n/translate";
 import { cn } from "@/lib/utils";
 
-import { formatDuration, LESSON_TYPE, plural } from "./labels";
+import { formatDuration, LESSON_TYPE, lessonTypeLabel, plural } from "./labels";
 
 export type SyllabusLessonData = {
   id: string;
@@ -16,12 +18,22 @@ export type SyllabusLessonData = {
 };
 export type SyllabusModuleData = { id: string; title: string; position: number; lessons: SyllabusLessonData[] };
 
-function StatusDot({ status, current, index }: { status: SyllabusLessonData["status"]; current?: boolean; index: number }) {
+function StatusDot({
+  t,
+  status,
+  current,
+  index,
+}: {
+  t: T;
+  status: SyllabusLessonData["status"];
+  current?: boolean;
+  index: number;
+}) {
   if (status === "completed") {
     return (
       <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-track-gradient text-white shadow-sm">
         <Check className="size-3.5" strokeWidth={3} aria-hidden="true" />
-        <span className="sr-only">Concluída</span>
+        <span className="sr-only">{t("Concluída")}</span>
       </span>
     );
   }
@@ -37,7 +49,7 @@ function StatusDot({ status, current, index }: { status: SyllabusLessonData["sta
       )}
     >
       {index + 1}
-      {status === "started" && <span className="sr-only"> (em andamento)</span>}
+      {status === "started" && <span className="sr-only"> {t("(em andamento)")}</span>}
     </span>
   );
 }
@@ -47,7 +59,7 @@ function StatusDot({ status, current, index }: { status: SyllabusLessonData["sta
  * (summaries, durations), `"compact"` for the lesson sidebar/sheet.
  * Lessons link to the player only when `canAccess`.
  */
-export function Syllabus({
+export async function Syllabus({
   courseSlug,
   modules,
   canAccess,
@@ -60,6 +72,7 @@ export function Syllabus({
   currentLessonId?: string;
   variant?: "full" | "compact";
 }) {
+  const [t, locale] = await Promise.all([getT(), getLocale()]);
   const compact = variant === "compact";
   return (
     <ol className={cn(compact ? "space-y-5" : "space-y-4")}>
@@ -80,7 +93,7 @@ export function Syllabus({
             >
               <div className="min-w-0">
                 <p className="text-[11px] font-medium tracking-wide text-track-strong uppercase">
-                  Módulo {m.position}
+                  {t("Módulo {n}", { n: m.position })}
                 </p>
                 <h3 id={`mod-${m.id}`} className={cn("font-semibold tracking-tight", compact ? "text-sm" : "text-base")}>
                   {m.title}
@@ -88,16 +101,16 @@ export function Syllabus({
               </div>
               <p className="shrink-0 font-mono text-xs text-muted-foreground tabular-nums">
                 {done}/{m.lessons.length}
-                {!compact && <span className="hidden sm:inline"> · {formatDuration(minutes)}</span>}
+                {!compact && <span className="hidden sm:inline"> · {formatDuration(minutes, locale)}</span>}
               </p>
             </div>
             <ol className={cn(!compact && "divide-y")}>
               {m.lessons.map((l) => {
                 const current = l.id === currentLessonId;
-                const T = LESSON_TYPE[l.type];
+                const TypeIcon = LESSON_TYPE[l.type].icon;
                 const inner = (
                   <>
-                    <StatusDot status={l.status} current={current} index={l.index} />
+                    <StatusDot t={t} status={l.status} current={current} index={l.index} />
                     <span className="min-w-0 flex-1">
                       <span
                         className={cn(
@@ -109,8 +122,8 @@ export function Syllabus({
                         {l.title}
                       </span>
                       <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <T.icon className="size-3.5" aria-hidden="true" />
-                        {T.label} · {l.durationMin} min
+                        <TypeIcon className="size-3.5" aria-hidden="true" />
+                        {lessonTypeLabel(t, l.type)} · {l.durationMin} min
                       </span>
                       {!compact && l.aiSummary && (
                         <span className="mt-1.5 line-clamp-2 block text-xs leading-relaxed text-pretty text-muted-foreground/90">
@@ -150,12 +163,13 @@ export function Syllabus({
   );
 }
 
-export function syllabusTotals(modules: SyllabusModuleData[]) {
+/** `t` translates the module count label; omitted = Portuguese (old callers). */
+export function syllabusTotals(modules: SyllabusModuleData[], t: T = makeT("pt")) {
   const lessons = modules.flatMap((m) => m.lessons);
   return {
     lessons: lessons.length,
     video: lessons.filter((l) => l.type === "video").length,
     text: lessons.filter((l) => l.type === "text").length,
-    label: plural(modules.length, "módulo", "módulos"),
+    label: plural(modules.length, t("módulo"), t("módulos")),
   };
 }

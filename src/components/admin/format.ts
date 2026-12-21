@@ -1,10 +1,19 @@
-const dateTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
-const dateOnly = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short", year: "numeric" });
-const rtf = new Intl.RelativeTimeFormat("pt-BR", { numeric: "auto" });
+import { DEFAULT_LOCALE, intlLocale, type Locale } from "@/i18n/config";
+import { formatRelative as formatRelativeI18n } from "@/i18n/format";
 
-export const formatDateTime = (d: Date | string) => dateTime.format(new Date(d));
-export const formatDate = (d: Date | string) => dateOnly.format(new Date(d));
+const TZ = "America/Sao_Paulo";
 
+/** "21/12/2026 14:30" (pt) · "12/21/26, 2:30 PM" (en). */
+export const formatDateTime = (d: Date | string, locale: Locale = DEFAULT_LOCALE) =>
+  new Intl.DateTimeFormat(intlLocale(locale), { dateStyle: "short", timeStyle: "short", timeZone: TZ }).format(new Date(d));
+
+/** "21 de dez. de 2026" (pt) · "Dec 21, 2026" (en). */
+export const formatDate = (d: Date | string, locale: Locale = DEFAULT_LOCALE) =>
+  new Intl.DateTimeFormat(intlLocale(locale), { day: "2-digit", month: "short", year: "numeric", timeZone: TZ }).format(
+    new Date(d),
+  );
+
+/** "45 min", "1h 30min", "2h" (same notation in both locales). */
 export function formatDuration(min: number): string {
   if (min < 60) return `${min} min`;
   const h = Math.floor(min / 60);
@@ -12,16 +21,6 @@ export function formatDuration(min: number): string {
   return m ? `${h}h ${m}min` : `${h}h`;
 }
 
-/** "há 3 dias", "ontem", "há 2 horas"… */
-export function formatRelative(d: Date | string, now = Date.now()): string {
-  const diff = (new Date(d).getTime() - now) / 1000;
-  const abs = Math.abs(diff);
-  if (abs < 60) return "agora";
-  if (abs < 3600) return rtf.format(Math.round(diff / 60), "minute");
-  if (abs < 86400) return rtf.format(Math.round(diff / 3600), "hour");
-  if (abs < 86400 * 30) return rtf.format(Math.round(diff / 86400), "day");
-  if (abs < 86400 * 365) return rtf.format(Math.round(diff / (86400 * 30)), "month");
-  return rtf.format(Math.round(diff / (86400 * 365)), "year");
-}
-
-export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+/** "há 3 dias", "ontem" (pt) · "3 days ago", "yesterday" (en). */
+export const formatRelative = (d: Date | string, locale: Locale = DEFAULT_LOCALE, now = Date.now()) =>
+  formatRelativeI18n(locale, d, now);

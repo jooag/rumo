@@ -5,10 +5,12 @@ import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 
 export type NavItem = {
   href: string;
+  /** pt-BR source text; translated with t() at render. */
   label: string;
   icon: LucideIcon;
   /** Match only the exact path (e.g. "/admin" should not stay active on "/admin/cursos"). */
@@ -21,21 +23,23 @@ export function isActivePath(pathname: string, item: Pick<NavItem, "href" | "exa
 }
 
 export function SkipLink() {
+  const t = useT();
   return (
     <a
       href="#conteudo"
       className="sr-only z-50 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
     >
-      Pular para o conteúdo
+      {t("Pular para o conteúdo")}
     </a>
   );
 }
 
-/** Vertical nav. Collapses to icons at md and expands with labels at lg. */
+/** Vertical nav. Collapses to icons at md and expands with labels at lg. `label` and item labels are pt source text. */
 export function SidebarNav({ items, label }: { items: NavItem[]; label: string }) {
   const pathname = usePathname();
+  const t = useT();
   return (
-    <nav aria-label={label} className="flex flex-col gap-1 px-3">
+    <nav aria-label={t(label)} className="flex flex-col gap-1 px-3">
       {items.map((item) => {
         const active = isActivePath(pathname, item);
         const Icon = item.icon;
@@ -43,7 +47,7 @@ export function SidebarNav({ items, label }: { items: NavItem[]; label: string }
           <Link
             key={item.href}
             href={item.href}
-            title={item.label}
+            title={t(item.label)}
             aria-current={active ? "page" : undefined}
             className={cn(
               "group relative isolate flex h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors md:justify-center lg:justify-start",
@@ -67,7 +71,7 @@ export function SidebarNav({ items, label }: { items: NavItem[]; label: string }
                 active && "text-sidebar-primary",
               )}
             />
-            <span className="relative md:sr-only lg:not-sr-only">{item.label}</span>
+            <span className="relative md:sr-only lg:not-sr-only">{t(item.label)}</span>
           </Link>
         );
       })}
@@ -86,10 +90,11 @@ export function BottomNav({
   extra?: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const t = useT();
   const count = items.length + (extra ? 1 : 0);
   return (
     <nav
-      aria-label={label}
+      aria-label={t(label)}
       className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl supports-backdrop-filter:bg-background/70 md:hidden"
     >
       <ul
@@ -122,7 +127,7 @@ export function BottomNav({
                   className={cn("size-5", active && "text-sidebar-primary")}
                   strokeWidth={active ? 2.25 : 1.75}
                 />
-                {item.label}
+                {t(item.label)}
               </Link>
             </li>
           );

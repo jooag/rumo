@@ -4,10 +4,14 @@ import { Award, BookOpen, House, Route, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { useT } from "@/i18n/client";
+
+import { LocaleToggle } from "./locale-switcher";
 import { Logo } from "./logo";
 import { BottomNav, ShellFrame, SidebarNav, isActivePath, type NavItem } from "./nav";
 import { ThemeToggle } from "./theme-toggle";
 import { UserMenu } from "./user-menu";
+import { GuestBanner } from "./guest-banner";
 import type { ShellUser } from "./types";
 
 const desktopItems: NavItem[] = [
@@ -31,6 +35,7 @@ export function StudentShell({
       logo={<Logo href="/inicio" size="sm" />}
       topBarEnd={
         <>
+          <LocaleToggle className="px-2" />
           <ThemeToggle />
           <UserMenu user={user} />
         </>
@@ -57,6 +62,7 @@ export function StudentShell({
         />
       }
     >
+      <GuestBanner isGuest={!!user.isGuest} />
       {children}
     </ShellFrame>
   );
@@ -66,6 +72,7 @@ export function StudentShell({
  *  Rendered inside the BottomNav's extra <li>. */
 function ProfileTab() {
   const pathname = usePathname();
+  const t = useT();
   const active = isActivePath(pathname, { href: "/perfil" });
   return (
     <Link
@@ -88,7 +95,7 @@ function ProfileTab() {
         className={active ? "size-5 text-sidebar-primary" : "size-5"}
         strokeWidth={active ? 2.25 : 1.75}
       />
-      Perfil
+      {t("Perfil")}
     </Link>
   );
 }

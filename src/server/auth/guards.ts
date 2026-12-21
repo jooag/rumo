@@ -1,6 +1,6 @@
 import "server-only";
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { cache } from "react";
 import { ZodError } from "zod";
 import type { UserRole } from "@/server/db/schema";
@@ -63,6 +63,9 @@ export function errorResponse(status: number, code: string, message: string): Re
  * AuthError → 401/403, ZodError → 400, anything else → 500 (details logged, not leaked).
  */
 export function toErrorResponse(err: unknown): Response {
+  // Next's own control-flow errors (e.g. a request-time API interrupted while a
+  // GET handler is prerendered at build time) must reach Next, not become a 500.
+  unstable_rethrow(err);
   if (err instanceof AuthError) return errorResponse(err.status, err.code, err.message);
   if (err instanceof ZodError) {
     return errorResponse(400, "VALIDATION_ERROR", err.issues[0]?.message ?? "Dados inválidos.");

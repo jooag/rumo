@@ -5,9 +5,10 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 
 import { TRACK_ORDER, TRACKS } from "@/components/layout/tracks";
+import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 
-import { LEVEL_LABEL, LEVELS } from "./labels";
+import { levelLabel, LEVELS } from "./labels";
 
 /**
  * Catalog filters, stored in the URL (?q=&track=&level=) so results are
@@ -15,6 +16,7 @@ import { LEVEL_LABEL, LEVELS } from "./labels";
  * the current results stay visible (dimmed) while the next ones load.
  */
 export function CourseFilters() {
+  const t = useT();
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -59,15 +61,15 @@ export function CourseFilters() {
           type="search"
           value={q}
           onChange={(e) => onSearch(e.target.value)}
-          placeholder="Buscar cursos por título ou assunto…"
-          aria-label="Buscar cursos"
+          placeholder={t("Buscar cursos por título ou assunto…")}
+          aria-label={t("Buscar cursos")}
           maxLength={100}
           className="h-11 w-full rounded-xl border bg-card pr-10 pl-10 text-sm shadow-soft transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40 [&::-webkit-search-cancel-button]:hidden"
         />
         {pending ? (
           <Loader2
             className="absolute top-1/2 right-3.5 size-4 -translate-y-1/2 animate-spin text-muted-foreground"
-            aria-label="Carregando"
+            aria-label={t("Carregando")}
           />
         ) : (
           q && (
@@ -75,7 +77,7 @@ export function CourseFilters() {
               type="button"
               onClick={() => onSearch("")}
               className="absolute top-1/2 right-2 flex size-7 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
-              aria-label="Limpar busca"
+              aria-label={t("Limpar busca")}
             >
               <X className="size-4" />
             </button>
@@ -84,10 +86,10 @@ export function CourseFilters() {
       </div>
 
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden">
-        <div role="group" aria-label="Filtrar por trilha" className="flex shrink-0 gap-2">
+        <div role="group" aria-label={t("Filtrar por trilha")} className="flex shrink-0 gap-2">
           {TRACK_ORDER.map((slug) => {
-            const t = TRACKS[slug];
-            const Icon = t.icon;
+            const meta = TRACKS[slug];
+            const Icon = meta.icon;
             const active = track === slug;
             return (
               <button
@@ -96,7 +98,7 @@ export function CourseFilters() {
                 aria-pressed={active}
                 onClick={() => update({ track: active ? null : slug })}
                 className={cn(
-                  t.scope,
+                  meta.scope,
                   "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium transition-all",
                   active
                     ? "border-transparent bg-track-gradient text-white shadow-glow"
@@ -104,13 +106,13 @@ export function CourseFilters() {
                 )}
               >
                 <Icon className="size-3.5" aria-hidden="true" />
-                {t.name}
+                {meta.name}
               </button>
             );
           })}
         </div>
         <span aria-hidden="true" className="mx-1 my-2 w-px shrink-0 bg-border" />
-        <div role="group" aria-label="Filtrar por nível" className="flex shrink-0 gap-2">
+        <div role="group" aria-label={t("Filtrar por nível")} className="flex shrink-0 gap-2">
           {LEVELS.map((lv) => {
             const active = level === lv;
             return (
@@ -126,7 +128,7 @@ export function CourseFilters() {
                     : "bg-card text-muted-foreground hover:text-foreground",
                 )}
               >
-                {LEVEL_LABEL[lv]}
+                {levelLabel(t, lv)}
               </button>
             );
           })}
@@ -141,7 +143,7 @@ export function CourseFilters() {
             className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full px-3 text-sm font-medium text-muted-foreground hover:text-foreground"
           >
             <X className="size-3.5" aria-hidden="true" />
-            Limpar
+            {t("Limpar")}
           </button>
         )}
       </div>

@@ -16,7 +16,8 @@ export function adminRoute<Ctx = unknown>(
       return await handler(req, ctx, session);
     } catch (err) {
       if (err instanceof AdminError) {
-        const status = err.code === "NOT_FOUND" ? 404 : err.code === "CONFLICT" ? 409 : 400;
+        const status =
+          err.code === "NOT_FOUND" ? 404 : err.code === "CONFLICT" ? 409 : err.code === "DEMO_READ_ONLY" ? 403 : 400;
         return errorResponse(status, err.code === "INVALID" ? "VALIDATION_ERROR" : err.code, err.message);
       }
       return toErrorResponse(err);

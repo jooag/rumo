@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { useLocale, useT } from "@/i18n/client";
 import { lessonCreateSchema, lessonUpdateSchema, toYoutubeEmbedUrl } from "@/lib/admin-schemas";
 import { cn } from "@/lib/utils";
 
@@ -93,6 +94,7 @@ function LessonForm({
   onSaved: (lessonId: string, contentChanged: boolean) => Promise<void>;
   onRegenerate: (lessonId: string) => Promise<void>;
 }) {
+  const t = useT();
   const [draft, setDraft] = useState<Draft>(() => initialDraft(target));
   const [errors, setErrors] = useState<Partial<Record<keyof Draft | "form", string>>>({});
   const [pending, setPending] = useState(false);
@@ -121,7 +123,7 @@ function LessonForm({
       const next: typeof errors = {};
       for (const issue of parsed.error.issues) {
         const key = (issue.path[0] as keyof Draft) ?? "form";
-        next[key] ??= issue.message;
+        next[key] ??= t(issue.message);
       }
       setErrors(next);
       return;
@@ -136,13 +138,13 @@ function LessonForm({
       );
       const contentChanged =
         target.kind === "create" || draft.title !== target.lesson.title || draft.contentMd !== target.lesson.contentMd;
-      toast.success(target.kind === "create" ? "Aula criada" : "Aula salva", {
-        description: contentChanged ? "O resumo de IA será atualizado em segundo plano." : undefined,
+      toast.success(target.kind === "create" ? t("Aula criada") : t("Aula salva"), {
+        description: contentChanged ? t("O resumo de IA será atualizado em segundo plano.") : undefined,
       });
       await onSaved(lesson.id, contentChanged);
       onClose();
     } catch (err) {
-      setErrors({ form: (err as Error).message });
+      setErrors({ form: t((err as Error).message) });
       setPending(false);
     }
   }
@@ -150,9 +152,11 @@ function LessonForm({
   return (
     <form onSubmit={submit} noValidate className="flex h-full min-h-0 flex-col">
       <SheetHeader className="border-b px-5 py-4 pr-12">
-        <SheetTitle className="text-lg font-semibold">{editing ? "Editar aula" : "Nova aula"}</SheetTitle>
+        <SheetTitle className="text-lg font-semibold">{editing ? t("Editar aula") : t("Nova aula")}</SheetTitle>
         <SheetDescription>
-          {editing ? "Alterações no título ou no conteúdo atualizam o resumo de IA." : "A aula entra no fim do módulo escolhido."}
+          {editing
+            ? t("Alterações no título ou no conteúdo atualizam o resumo de IA.")
+            : t("A aula entra no fim do módulo escolhido.")}
         </SheetDescription>
       </SheetHeader>
 
@@ -164,24 +168,24 @@ function LessonForm({
         )}
 
         <FormField
-          label="Título"
+          label={t("Título")}
           value={draft.title}
           onChange={(e) => set("title", e.target.value)}
           error={errors.title}
           maxLength={160}
           disabled={pending}
           autoFocus={!editing}
-          placeholder="Ex.: Como um LLM escolhe a próxima palavra"
+          placeholder={t("Ex.: Como um LLM escolhe a próxima palavra")}
         />
 
         <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
           <fieldset className="space-y-2">
-            <legend className="mb-2 text-sm leading-none font-medium">Tipo</legend>
+            <legend className="mb-2 text-sm leading-none font-medium">{t("Tipo")}</legend>
             <div className="grid grid-cols-2 gap-2" role="radiogroup">
               {(
                 [
-                  { value: "text", label: "Texto", icon: FileText },
-                  { value: "video", label: "Vídeo", icon: PlayCircle },
+                  { value: "text", label: t("Texto"), icon: FileText },
+                  { value: "video", label: t("Vídeo"), icon: PlayCircle },
                 ] as const
               ).map(({ value, label, icon: Icon }) => (
                 <button
@@ -206,7 +210,7 @@ function LessonForm({
           </fieldset>
           <div className="sm:w-36">
             <FormField
-              label="Duração (min)"
+              label={t("Duração (min)")}
               type="number"
               inputMode="numeric"
               min={1}
@@ -222,12 +226,12 @@ function LessonForm({
         {draft.type === "video" && (
           <div className="space-y-3">
             <FormField
-              label="Link do vídeo (YouTube)"
+              label={t("Link do vídeo (YouTube)")}
               type="url"
               value={draft.videoUrl}
               onChange={(e) => set("videoUrl", e.target.value)}
-              error={errors.videoUrl ?? (draft.videoUrl.trim() && !videoEmbed ? "Use um link do YouTube (youtube.com ou youtube-nocookie.com)." : undefined)}
-              hint="Aceita youtube.com/watch, youtu.be ou /embed. Exibido em modo de privacidade (youtube-nocookie)."
+              error={errors.videoUrl ?? (draft.videoUrl.trim() && !videoEmbed ? t("Use um link do YouTube (youtube.com ou youtube-nocookie.com).") : undefined)}
+              hint={t("Aceita youtube.com/watch, youtu.be ou /embed. Exibido em modo de privacidade (youtube-nocookie).")}
               placeholder="https://www.youtube.com/watch?v=…"
               disabled={pending}
             />
@@ -236,12 +240,12 @@ function LessonForm({
                 {/* eslint-disable-next-line @next/next/no-img-element -- tiny remote thumbnail, allowed by CSP */}
                 <img
                   src={`https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`}
-                  alt="Miniatura do vídeo"
+                  alt={t("Miniatura do vídeo")}
                   className="aspect-video w-28 rounded-lg object-cover"
                 />
                 <div className="min-w-0 text-xs">
                   <p className="flex items-center gap-1 font-medium text-success">
-                    <CheckCircle2 className="size-3.5" aria-hidden="true" /> Link válido
+                    <CheckCircle2 className="size-3.5" aria-hidden="true" /> {t("Link válido")}
                   </p>
                   <p className="truncate font-mono text-muted-foreground">{videoEmbed}</p>
                 </div>
@@ -252,7 +256,7 @@ function LessonForm({
 
         {editing && modules.length > 1 && (
           <div className="space-y-2">
-            <Label htmlFor="ls-module">Módulo</Label>
+            <Label htmlFor="ls-module">{t("Módulo")}</Label>
             <Select value={draft.moduleId} onValueChange={(v) => v && set("moduleId", v)} disabled={pending}>
               <SelectTrigger id="ls-module" className="h-11 w-full rounded-xl bg-card px-3.5 shadow-soft dark:bg-input/30">
                 <SelectValue>
@@ -274,13 +278,13 @@ function LessonForm({
         )}
 
         <MarkdownField
-          label={draft.type === "video" ? "Transcrição / resumo do vídeo (markdown)" : "Conteúdo (markdown)"}
+          label={draft.type === "video" ? t("Transcrição / resumo do vídeo (markdown)") : t("Conteúdo (markdown)")}
           value={draft.contentMd}
           onChange={(v) => set("contentMd", v)}
           error={errors.contentMd}
           disabled={pending}
           minRows={14}
-          placeholder={"## Introdução\n\nEscreva o conteúdo da aula. O tutor de IA responde com base neste texto."}
+          placeholder={`## ${t("Introdução")}\n\n${t("Escreva o conteúdo da aula. O tutor de IA responde com base neste texto.")}`}
         />
 
         {editing && <SummaryPanel lesson={editing} generating={generating.has(editing.id)} onRegenerate={onRegenerate} />}
@@ -288,11 +292,11 @@ function LessonForm({
 
       <SheetFooter className="flex-row justify-end gap-2 border-t bg-muted/30 px-5 py-3">
         <Button type="button" variant="outline" onClick={onClose} disabled={pending}>
-          Cancelar
+          {t("Cancelar")}
         </Button>
         <Button type="submit" disabled={pending}>
           {pending ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Save aria-hidden="true" />}
-          {editing ? "Salvar aula" : "Criar aula"}
+          {editing ? t("Salvar aula") : t("Criar aula")}
         </Button>
       </SheetFooter>
     </form>
@@ -308,17 +312,21 @@ function SummaryPanel({
   generating: boolean;
   onRegenerate: (id: string) => Promise<void>;
 }) {
+  const t = useT();
+  const locale = useLocale();
   const [busy, setBusy] = useState(false);
   const state = generating ? "generating" : lesson.summaryState;
   const meta = {
-    generating: { label: "Gerando…", cls: "bg-focus-soft text-focus-strong", icon: Loader2 },
+    generating: { label: t("Gerando…"), cls: "bg-focus-soft text-focus-strong", icon: Loader2 },
     fresh: {
-      label: lesson.aiSummaryAt ? `Gerado em ${formatDateTime(lesson.aiSummaryAt)}` : "Gerado",
+      label: lesson.aiSummaryAt
+        ? t("Gerado em {date}", { date: formatDateTime(lesson.aiSummaryAt, locale) })
+        : t("Gerado"),
       cls: "bg-success/10 text-success",
       icon: CheckCircle2,
     },
-    stale: { label: "Desatualizado", cls: "bg-mastery-soft text-mastery-strong", icon: AlertCircle },
-    missing: { label: "Ainda não gerado", cls: "bg-muted text-muted-foreground", icon: AlertCircle },
+    stale: { label: t("Desatualizado"), cls: "bg-mastery-soft text-mastery-strong", icon: AlertCircle },
+    missing: { label: t("Ainda não gerado"), cls: "bg-muted text-muted-foreground", icon: AlertCircle },
   }[state];
   const Icon = meta.icon;
 
@@ -326,7 +334,7 @@ function SummaryPanel({
     <section aria-labelledby="ai-summary" className="space-y-3 rounded-2xl border bg-muted/30 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id="ai-summary" className="flex items-center gap-2 text-sm font-semibold">
-          <Sparkles className="size-4 text-focus" aria-hidden="true" /> Resumo de IA
+          <Sparkles className="size-4 text-focus" aria-hidden="true" /> {t("Resumo de IA")}
         </h3>
         <span className={cn("inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium", meta.cls)}>
           <Icon className={cn("size-3.5", state === "generating" && "animate-spin")} aria-hidden="true" />
@@ -339,12 +347,18 @@ function SummaryPanel({
         </p>
       ) : (
         <p className="text-sm text-muted-foreground">
-          O resumo descreve a aula e os tópicos cobertos; é usado no sumário do curso e pelo tutor para encontrar a aula certa.
+          {t(
+            "O resumo descreve a aula e os tópicos cobertos; é usado no sumário do curso e pelo tutor para encontrar a aula certa.",
+          )}
         </p>
       )}
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">
-          {state === "stale" ? "O conteúdo mudou desde a última geração." : lesson.aiSummaryModel ? `Modelo: ${lesson.aiSummaryModel}` : "Somente leitura."}
+          {state === "stale"
+            ? t("O conteúdo mudou desde a última geração.")
+            : lesson.aiSummaryModel
+              ? t("Modelo: {model}", { model: lesson.aiSummaryModel })
+              : t("Somente leitura.")}
         </p>
         <Button
           type="button"
@@ -355,13 +369,15 @@ function SummaryPanel({
             setBusy(true);
             try {
               await onRegenerate(lesson.id);
+            } catch (err) {
+              toast.error(t((err as Error).message));
             } finally {
               setBusy(false);
             }
           }}
         >
           <RefreshCw className={cn(busy && "animate-spin")} aria-hidden="true" />
-          {lesson.aiSummary ? "Regenerar" : "Gerar agora"}
+          {lesson.aiSummary ? t("Regenerar") : t("Gerar agora")}
         </Button>
       </div>
     </section>

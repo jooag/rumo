@@ -3,7 +3,7 @@
 #   scripts/deploy.sh <git-sha>
 # Called by .github/workflows/deploy.yml over SSH (through WireGuard), or by hand.
 #
-# Steps: fetch → checkout sha → build images tagged with the sha → migrate →
+# Steps: fetch → checkout sha → build images tagged with the sha → migrate → translations →
 # swap the app container → wait for /api/v1/health → on failure roll back to
 # the last good tag. Postgres/Redis containers are left running throughout.
 set -euo pipefail
@@ -40,6 +40,9 @@ log "ensuring db/redis are up"
 
 log "running migrations"
 "${COMPOSE[@]}" --profile tools run --rm migrate
+
+log "applying content translations (non-destructive)"
+"${COMPOSE[@]}" --profile tools run --rm migrate npx tsx scripts/apply-translations.ts
 
 log "starting app $TAG"
 "${COMPOSE[@]}" up -d --no-deps app

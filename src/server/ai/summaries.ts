@@ -97,7 +97,9 @@ export async function regenerateLessonSummaryDetailed(
   }
   await db
     .update(lessons)
-    .set({ aiSummary: summary, aiSummarySourceHash: hash, aiSummaryModel: model, aiSummaryAt: at })
+    // A new (Portuguese) summary makes the stored English translation stale: drop it,
+    // so English pages fall back to the new summary until it is translated again.
+    .set({ aiSummary: summary, aiSummaryEn: null, aiSummarySourceHash: hash, aiSummaryModel: model, aiSummaryAt: at })
     .where(eq(lessons.id, lessonId));
   return { result: "generated", summary, hash, model, at };
 }

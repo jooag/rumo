@@ -4,7 +4,7 @@
   Source of truth for building the project with AI coding assistants.
   Deadline: 2026-12-21 (Mon). UI language: pt-BR. Code/comments/docs: English (README may be pt-BR).
 -->
-<spec name="rumo" version="0.1" date="2026-12-20">
+<spec name="rumo" version="0.2" date="2026-12-21">
 
   <goal>
     A mobile-friendly online course platform with three learning tracks (Flow, Focus, Mastery),
@@ -101,13 +101,17 @@
   <!-- ============================================================ -->
   <data-model>
     <note>Better Auth owns tables user, session, account, verification. We add `role` to user.</note>
+    <note>Translatable content columns have a nullable English twin (suffix _en): tracks.tagline/description,
+      courses.title/summary/description_md/starter_questions, modules.title, lessons.title/content_md/ai_summary (see i18n).</note>
 
     <table name="user" owner="better-auth">
       <column name="id" type="text" pk="true"/>
       <column name="name" type="text"/>
       <column name="email" type="text" unique="true"/>
       <column name="role" type="enum(admin,student)" default="student" note="never settable by the client"/>
+      <column name="is_guest" type="boolean" default="false" note="one-click demo visitor (see guest-access); never settable by the client"/>
       <column name="created_at" type="timestamptz"/>
+      <index on="is_guest, created_at" note="expired-guest cleanup"/>
     </table>
 
     <table name="tracks">
@@ -394,6 +398,53 @@
   </api>
 
   <!-- ============================================================ -->
+  <i18n status="implemented" locales="pt (source), en">
+    <routing>
+      All pages live under app/[lang] (root layout; generateStaticParams = pt, en, so static shells stay prerendered with
+      Cache Components). src/proxy.ts rewrites /x → /{lang}/x internally: lang = cookie `rumo-locale`, else
+      Accept-Language (Portuguese first → pt, anything else → en). App URLs never carry the locale. /en/... and /pt/...
+      set the cookie and redirect to the unprefixed path, so a shareable link like https://rumo.josephik.com/en opens in English.
+      Switcher (header toggle, profile picker) sets the cookie and does a full reload.
+    </routing>
+    <ui-strings>
+      Gettext style: the pt-BR text is the key; t("…") returns the English entry from src/i18n/catalog (falls back to pt).
+      Server Components use the `lang` root param (next/root-params); Route Handlers the cookie / Accept-Language; Client
+      Components a context provider. Dates/numbers via Intl with the locale. A unit test fails when a literal t("…") call
+      has no English entry, when placeholders differ or when a key is defined twice. API error messages stay pt in JSON and
+      are translated by the client with t(message).
+    </ui-strings>
+    <content>
+      Course content is bilingual in the DB: nullable *_en columns on tracks (tagline, description), courses (title, summary,
+      description_md, starter_questions), modules (title) and lessons (title, content_md). Reads coalesce to pt when the
+      English column is null. The English seed overlay (src/server/db/seed-data/en, translated offline and committed, no
+      API cost) is loaded by the seed and by `npm run db:translations`, a non-destructive backfill run on every deploy.
+      Admin editor: edits the version of the current UI language; creating an item writes both languages.
+      AI lesson summaries: the router reads the pt summary (lessons.ai_summary); an English translation for display
+      (lessons.ai_summary_en, translated offline, committed as seed-data/summaries.en.json) falls back to pt and is
+      cleared when the pt summary is regenerated. Gemini is only called for summaries of new/edited lessons, as before.
+    </content>
+    <tutor>
+      Answers in the student's UI language; context and quote verification use the localized lesson text (English quotes
+      are checked against content_md_en). Refusal wording localized. Answer cache key includes the locale.
+    </tutor>
+  </i18n>
+
+  <!-- ============================================================ -->
+  <guest-access status="implemented" note="one-click demo for reviewers, no shared credentials">
+    <item>Login page: "Explore as student" / "Explore as admin". POST /api/v1/demo/guest {role} creates a fresh account
+      (user.is_guest = true, random password never shown), signs it in through Better Auth (normal session cookie) and
+      returns the home path. Rate-limited per IP in Redis (6/hour, fails closed).</item>
+    <item>Student guests start from a template journey: first course completed (with certificate), second halfway with a
+      lesson in progress, and the first course of the next track just started. Their data is private like any student's.</item>
+    <item>Admin guests see the real catalog and dashboard; they may create and edit only their own courses (drafts of other
+      guests are hidden), cannot publish (so nothing they write reaches students) and get 403 DEMO_READ_ONLY otherwise.</item>
+    <item>Guests are excluded from dashboard metrics and the admin student list; tutor capped at 15 questions per guest
+      (429 DEMO_TUTOR_LIMIT) on top of the global caps.</item>
+    <item>Cleanup without a reset: guests (and courses they created) are deleted 24h after creation, lazily on each new
+      guest creation. The seed data and the real accounts are never touched.</item>
+  </guest-access>
+
+  <!-- ============================================================ -->
   <design>
     <direction>
       Modern, calm and premium: clean layout, generous spacing, rounded-2xl cards, soft shadows, subtle motion.
@@ -419,6 +470,8 @@
   <seed file="scripts/seed.ts" deterministic="true" note="fixed RNG seed; idempotent (truncate + insert)">
     <item>1 admin, about 40 students (fictional names, @exemplo.com emails), all with the same dev password from env (SEED_PASSWORD).</item>
     <item>3 tracks; 3 courses per track (9 total), 2–4 modules each, 5–12 lessons per course; mix of text and video lessons.</item>
+    <item>English overlay for all content (see i18n/content); the seed checks it mirrors the pt modules/lessons.</item>
+    <item>Clears derived Redis caches (dashboard, tutor answers) after seeding, since ids change.</item>
     <item>Real, coherent lesson content in pt-BR (the tutor depends on it). Video lessons use public YouTube embeds with a written transcript/summary.</item>
     <item>Lesson ai_summary generated by `npm run ai:summaries` (separate from the seed so seeding needs no API key; skips lessons whose hash is unchanged). Generated summaries are committed as a JSON fixture so a fresh seed loads them without spending tokens.</item>
     <item>Enrollments spread over the last 90 days; progress with realistic drop-off curves (some lessons clearly "abandoned") so the dashboard tells a story.</item>
@@ -432,7 +485,8 @@
     <item>Server-side role checks on every protected handler (see rule authz-in-handlers). Tests prove a student gets 403 on /api/v1/admin/*.</item>
     <item>Enrollment checks: lesson content and tutor are available only to enrolled students (or admins).</item>
     <item>All input validated with zod; Drizzle parameterized queries only (no string-built SQL).</item>
-    <item>Markdown rendered without raw HTML (no rehype-raw); video URLs restricted to an allowlisted embed host.</item>
+    <item>Markdown never renders raw HTML (no rehype-raw; HTML nodes are shown as literal text, so lessons can teach
+      prompt tags like &lt;reasoning&gt;); video URLs restricted to an allowlisted embed host.</item>
     <item>Security headers in next.config: CSP, X-Frame-Options/frame-ancestors, Referrer-Policy, X-Content-Type-Options.</item>
     <item>Rate limits (Redis): login, signup, tutor.</item>
     <item>Session isolation in the browser: sign-in, sign-up and sign-out do a FULL page load (window.location), never a
@@ -547,6 +601,10 @@
   </plan>
 
   <open-decisions>
+    <decision id="demo-access" status="decided">Per-visitor guest accounts (guest-access) instead of public shared credentials
+      with a periodic DB reset: no collisions between visitors, nobody logged out mid-visit, real accounts untouched.</decision>
+    <decision id="i18n-routing" status="decided">Locale as a root segment reached through a proxy rewrite (not a cookie read in
+      the root layout, which would make every route dynamic under Cache Components; not URL prefixes, which would change every link).</decision>
     <decision id="llm-model" status="decided">Gemini free tier (zero cost is required). Model names come from env; pick current free-tier Flash / Flash-Lite models in AI Studio.</decision>
   </open-decisions>
 </spec>

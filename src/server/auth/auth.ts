@@ -66,6 +66,13 @@ export const auth = betterAuth({
         // Never accepted from sign-up / update-user request bodies.
         input: false,
       },
+      isGuest: {
+        type: "boolean",
+        required: false,
+        defaultValue: false,
+        // Set only by the demo guest endpoint (direct DB insert).
+        input: false,
+      },
     },
   },
   session: {
@@ -79,14 +86,15 @@ export const auth = betterAuth({
       create: {
         // Defense in depth: every user created through Better Auth is a student.
         // Admins exist only via the seed script (direct DB insert).
-        before: async (user) => ({ data: { ...user, role: "student" } }),
+        before: async (user) => ({ data: { ...user, role: "student", isGuest: false } }),
       },
       update: {
         // Role changes never go through Better Auth endpoints.
         before: async (data) => {
-          if (!("role" in data)) return;
+          if (!("role" in data) && !("isGuest" in data)) return;
           const rest = { ...data };
           delete rest.role;
+          delete rest.isGuest;
           return { data: rest };
         },
       },

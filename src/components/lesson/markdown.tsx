@@ -3,8 +3,33 @@ import remarkGfm from "remark-gfm";
 
 import { cn } from "@/lib/utils";
 
+type MdNode = { type: string; value?: string; children?: MdNode[] };
+const PHRASING_PARENTS = new Set(["paragraph", "heading", "emphasis", "strong", "delete", "link", "tableCell", "linkReference"]);
+
 /**
- * Lesson/course markdown. Raw HTML is dropped (`skipHtml`, no rehype-raw) and
+ * Raw HTML in lessons is shown as literal text instead of being dropped: lessons
+ * teach prompt delimiters like <reasoning></reasoning>, which markdown parses as
+ * HTML. The nodes become text, so React escapes them (never rendered as HTML).
+ */
+export function remarkHtmlAsText() {
+  const walk = (node: MdNode) => {
+    if (!node.children) return;
+    const inline = PHRASING_PARENTS.has(node.type);
+    node.children = node.children.map((child) => {
+      if (child.type !== "html") {
+        walk(child);
+        return child;
+      }
+      const text: MdNode = { type: "text", value: child.value ?? "" };
+      return inline ? text : { type: "paragraph", children: [text] };
+    });
+  };
+  return (tree: MdNode) => walk(tree);
+}
+
+/**
+ * Lesson/course markdown. Raw HTML never renders as HTML (shown as text by
+ * remarkHtmlAsText; `skipHtml` stays as a second guard, no rehype-raw) and
  * react-markdown's default urlTransform strips javascript:/data: links.
  * Headings are shifted down one level: the page owns the <h1>.
  */
@@ -78,14 +103,15 @@ const components: Components = {
 export function stripLeadingH1(md: string): string {
   return md
     .replace(/^\s*#\s+[^\n]+\n+/, "")
-    // Video transcripts open with an "*Transcrição e notas do vídeo.*" line; the page has its own heading.
-    .replace(/^\s*\*Transcrição[^\n]*\*\s*\n+/i, "");
+    // Video transcripts open with an "*Transcrição e notas do vídeo.*" line (English:
+    // "*Video transcript and notes.*"); the page has its own heading.
+    .replace(/^\s*\*(?:Transcrição|Video transcript)[^\n]*\*\s*\n+/i, "");
 }
 
 export function LessonMarkdown({ children, className }: { children: string; className?: string }) {
   return (
     <div className={cn("text-[15px] md:text-base", className)}>
-      <Markdown remarkPlugins={[remarkGfm]} skipHtml components={components}>
+      <Markdown remarkPlugins={[remarkGfm, remarkHtmlAsText]} skipHtml components={components}>
         {children}
       </Markdown>
     </div>

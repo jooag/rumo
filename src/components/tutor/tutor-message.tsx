@@ -4,13 +4,15 @@ import { BookOpen, Quote, SearchX, Sparkles } from "lucide-react";
 import Link from "next/link";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { remarkHtmlAsText } from "@/components/lesson/markdown";
 
+import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 
 import type { ChatMessage } from "./use-tutor-chat";
 
 /* eslint-disable @typescript-eslint/no-unused-vars -- `node` is destructured out so it is not spread onto DOM elements */
-/** Compact markdown for chat bubbles. No raw HTML (react-markdown default + skipHtml). */
+/** Compact markdown for chat bubbles. Raw HTML shows as text (remarkHtmlAsText) and never renders (skipHtml). */
 const components: Components = {
   p: ({ node: _n, ...p }) => <p className="my-2 leading-relaxed first:mt-0 last:mb-0" {...p} />,
   ul: ({ node: _n, ...p }) => <ul className="my-2 list-disc space-y-1 pl-5 marker:text-muted-foreground" {...p} />,
@@ -52,8 +54,9 @@ export function TutorAvatar({ className }: { className?: string }) {
 }
 
 function TypingDots() {
+  const t = useT();
   return (
-    <span className="inline-flex items-center gap-1" aria-label="O tutor está lendo as aulas">
+    <span className="inline-flex items-center gap-1" aria-label={t("O tutor está lendo as aulas")}>
       {[0, 1, 2].map((i) => (
         <span
           key={i}
@@ -77,6 +80,7 @@ export function TutorMessageView({
   showCourse?: boolean;
   onNavigate?: () => void;
 }) {
+  const t = useT();
   if (message.role === "user") {
     return (
       <div className="flex justify-end pl-10">
@@ -98,11 +102,12 @@ export function TutorMessageView({
           <div className="flex items-start gap-2">
             <SearchX className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />
             <div>
-              <p className="font-medium text-foreground">{message.content}</p>
+              {/* Refusals are fixed phrases: one stored in Portuguese is shown in the current language. */}
+              <p className="font-medium text-foreground">{t(message.content)}</p>
               <p className="mt-1 text-xs text-muted-foreground">
                 {showCourse
-                  ? "Eu só respondo com base nas aulas dos cursos em que você está matriculado. Tente reformular a pergunta ou perguntar sobre um tema das aulas."
-                  : "Eu só respondo com base nas aulas deste curso. Tente reformular a pergunta ou perguntar sobre um tema das aulas."}
+                  ? t("Eu só respondo com base nas aulas dos cursos em que você está matriculado. Tente reformular a pergunta ou perguntar sobre um tema das aulas.")
+                  : t("Eu só respondo com base nas aulas deste curso. Tente reformular a pergunta ou perguntar sobre um tema das aulas.")}
               </p>
             </div>
           </div>
@@ -128,11 +133,11 @@ export function TutorMessageView({
           {waiting ? (
             <div className="flex items-center gap-2 py-1 text-xs text-muted-foreground">
               <TypingDots />
-              Lendo as aulas…
+              {t("Lendo as aulas…")}
             </div>
           ) : (
             <div className="break-words">
-              <Markdown remarkPlugins={[remarkGfm]} components={components} skipHtml>
+              <Markdown remarkPlugins={[remarkGfm, remarkHtmlAsText]} components={components} skipHtml>
                 {message.content}
               </Markdown>
               {message.pending && (
@@ -143,12 +148,12 @@ export function TutorMessageView({
         </div>
 
         {message.pending && !waiting && (
-          <p className="mt-1.5 pl-1 text-[11px] text-muted-foreground">Conferindo as fontes nas aulas…</p>
+          <p className="mt-1.5 pl-1 text-[11px] text-muted-foreground">{t("Conferindo as fontes nas aulas…")}</p>
         )}
 
         {!message.pending && message.citations.length > 0 && (
           <div className="mt-2 space-y-2">
-            <ul className="flex flex-wrap gap-1.5" aria-label="Fontes">
+            <ul className="flex flex-wrap gap-1.5" aria-label={t("Fontes")}>
               {message.citations.map((c) => {
                 const current = c.lessonId === currentLessonId;
                 return (
@@ -166,13 +171,13 @@ export function TutorMessageView({
                       <BookOpen className="size-3.5 shrink-0" aria-hidden />
                       {showCourse && c.courseTitle ? (
                         <span className="flex min-w-0 flex-col leading-tight">
-                          <span className="truncate">Aula: {c.lessonTitle}</span>
+                          <span className="truncate">{t("Aula: {title}", { title: c.lessonTitle })}</span>
                           <span className="truncate text-[10.5px] font-normal opacity-70">{c.courseTitle}</span>
                         </span>
                       ) : (
-                        <span className="truncate">Aula: {c.lessonTitle}</span>
+                        <span className="truncate">{t("Aula: {title}", { title: c.lessonTitle })}</span>
                       )}
-                      {current && <span className="shrink-0 text-[10px] font-normal opacity-80">· atual</span>}
+                      {current && <span className="shrink-0 text-[10px] font-normal opacity-80">{t("· atual")}</span>}
                     </Link>
                   </li>
                 );
@@ -182,8 +187,8 @@ export function TutorMessageView({
               <details className="group rounded-xl text-xs text-muted-foreground">
                 <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-md px-1 py-0.5 hover:text-foreground [&::-webkit-details-marker]:hidden">
                   <Quote className="size-3" aria-hidden />
-                  <span className="group-open:hidden">Ver trechos citados</span>
-                  <span className="hidden group-open:inline">Ocultar trechos</span>
+                  <span className="group-open:hidden">{t("Ver trechos citados")}</span>
+                  <span className="hidden group-open:inline">{t("Ocultar trechos")}</span>
                 </summary>
                 <ul className="mt-1.5 space-y-1.5">
                   {quotes.map((c) => (

@@ -3,6 +3,7 @@
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 
+import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 
 /** Markdown rendered without raw HTML (react-markdown ignores HTML unless rehype-raw is added). */
@@ -33,8 +34,9 @@ const components: Components = {
 };
 
 export function MarkdownPreview({ source, className }: { source: string; className?: string }) {
+  const t = useT();
   if (!source.trim()) {
-    return <p className={cn("text-sm text-muted-foreground italic", className)}>Nada para pré-visualizar ainda.</p>;
+    return <p className={cn("text-sm text-muted-foreground italic", className)}>{t("Nada para pré-visualizar ainda.")}</p>;
   }
   return (
     <div className={cn("text-sm text-foreground", className)}>

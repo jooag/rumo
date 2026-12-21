@@ -49,9 +49,15 @@ export const user = pgTable("user", {
   image: text("image"),
   /** Never settable by the client: Better Auth field has `input: false`. */
   role: userRole("role").notNull().default("student"),
+  /**
+   * One-click demo visitor (POST /api/v1/demo/guest). Never set through Better
+   * Auth input; guests are deleted 24h after creation and left out of the
+   * dashboard and the admin's student list.
+   */
+  isGuest: boolean("is_guest").notNull().default(false),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
-});
+}, (t) => [index("user_guest_created_idx").on(t.isGuest, t.createdAt)]);
 
 export const session = pgTable(
   "session",
@@ -112,6 +118,9 @@ export const tracks = pgTable("tracks", {
   name: text("name").notNull(),
   tagline: text("tagline").notNull(),
   description: text("description").notNull(),
+  // English versions (null = show the Portuguese text). See src/server/i18n/content.ts.
+  taglineEn: text("tagline_en"),
+  descriptionEn: text("description_en"),
   position: integer("position").notNull(),
   color: text("color").notNull(),
 });
@@ -132,6 +141,10 @@ export const courses = pgTable(
     coverUrl: text("cover_url"),
     /** Suggested first questions for the AI tutor (answerable from the lessons). */
     starterQuestions: text("starter_questions").array().notNull().default(sql`'{}'::text[]`),
+    titleEn: text("title_en"),
+    summaryEn: text("summary_en"),
+    descriptionMdEn: text("description_md_en"),
+    starterQuestionsEn: text("starter_questions_en").array(),
     status: courseStatus("status").notNull().default("draft"),
     createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
     createdAt: createdAt(),
@@ -151,6 +164,7 @@ export const modules = pgTable(
       .notNull()
       .references(() => courses.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
+    titleEn: text("title_en"),
     position: integer("position").notNull(),
   },
   (t) => [unique("modules_course_position_uq").on(t.courseId, t.position)],
@@ -170,12 +184,16 @@ export const lessons = pgTable(
     title: text("title").notNull(),
     type: lessonType("type").notNull(),
     contentMd: text("content_md").notNull(),
+    titleEn: text("title_en"),
+    contentMdEn: text("content_md_en"),
     videoUrl: text("video_url"),
     durationMin: integer("duration_min").notNull(),
     aiSummary: text("ai_summary"),
     aiSummarySourceHash: text("ai_summary_source_hash"),
     aiSummaryModel: text("ai_summary_model"),
     aiSummaryAt: tstz("ai_summary_at"),
+    /** English translation of ai_summary, for display only (the router reads ai_summary). */
+    aiSummaryEn: text("ai_summary_en"),
   },
   (t) => [
     unique("lessons_module_position_uq").on(t.moduleId, t.position),

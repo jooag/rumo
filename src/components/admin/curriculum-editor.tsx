@@ -30,11 +30,12 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 
 import { adminApi } from "./api";
 import { ConfirmDialog } from "./confirm-dialog";
-import { formatDuration, plural } from "./format";
+import { formatDuration } from "./format";
 import type { EditorCourse, EditorLesson, EditorModule } from "./types";
 
 type Props = {
@@ -53,12 +54,13 @@ function reorderPayload(modules: EditorModule[]) {
 }
 
 function SummaryDot({ lesson, generating }: { lesson: EditorLesson; generating: boolean }) {
+  const t = useT();
   const state = generating ? "generating" : lesson.summaryState;
   const meta = {
-    generating: { label: "Resumo de IA: gerando…", cls: "text-focus", icon: Loader2 },
-    fresh: { label: "Resumo de IA atualizado", cls: "text-success", icon: Sparkles },
-    stale: { label: "Resumo de IA desatualizado", cls: "text-mastery-strong", icon: AlertCircle },
-    missing: { label: "Resumo de IA ainda não gerado", cls: "text-muted-foreground/60", icon: Sparkles },
+    generating: { label: t("Resumo de IA: gerando…"), cls: "text-focus", icon: Loader2 },
+    fresh: { label: t("Resumo de IA atualizado"), cls: "text-success", icon: Sparkles },
+    stale: { label: t("Resumo de IA desatualizado"), cls: "text-mastery-strong", icon: AlertCircle },
+    missing: { label: t("Resumo de IA ainda não gerado"), cls: "text-muted-foreground/60", icon: Sparkles },
   }[state];
   const Icon = meta.icon;
   return (
@@ -73,6 +75,7 @@ function SummaryDot({ lesson, generating }: { lesson: EditorLesson; generating: 
 }
 
 export function CurriculumEditor({ course, setCourse, reload, generating, onEditLesson, onAddLesson }: Props) {
+  const t = useT();
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [renaming, setRenaming] = useState<{ id: string; title: string } | null>(null);
@@ -95,7 +98,7 @@ export function CurriculumEditor({ course, setCourse, reload, generating, onEdit
       toast.success(announce, { duration: 1500 });
     } catch (err) {
       setCourse(prev);
-      toast.error((err as Error).message);
+      toast.error(t((err as Error).message));
       await reload();
     } finally {
       busyRef.current = false;
@@ -108,7 +111,7 @@ export function CurriculumEditor({ course, setCourse, reload, generating, onEdit
     if (target < 0 || target >= modules.length) return;
     const next = [...modules];
     [next[index], next[target]] = [next[target], next[index]];
-    void applyOrder(next, "Módulo movido");
+    void applyOrder(next, t("Módulo movido"));
   }
 
   /** Moves a lesson up/down; at a module edge it jumps to the end/start of the neighbour module. */
@@ -125,14 +128,14 @@ export function CurriculumEditor({ course, setCourse, reload, generating, onEdit
       if (dir === -1) neighbour.lessons.push({ ...lesson, moduleId: neighbour.id });
       else neighbour.lessons.unshift({ ...lesson, moduleId: neighbour.id });
     }
-    void applyOrder(next, "Aula movida");
+    void applyOrder(next, t("Aula movida"));
   }
 
   async function saveRename() {
     if (!renaming) return;
     const title = renaming.title.trim();
     if (title.length < 3) {
-      toast.error("O título precisa ter pelo menos 3 caracteres.");
+      toast.error(t("O título precisa ter pelo menos 3 caracteres."));
       return;
     }
     setBusy(true);
@@ -141,7 +144,7 @@ export function CurriculumEditor({ course, setCourse, reload, generating, onEdit
       setRenaming(null);
       await reload();
     } catch (err) {
-      toast.error((err as Error).message);
+      toast.error(t((err as Error).message));
     } finally {
       setBusy(false);
     }
@@ -150,17 +153,17 @@ export function CurriculumEditor({ course, setCourse, reload, generating, onEdit
   async function addModule() {
     const title = (newModule ?? "").trim();
     if (title.length < 3) {
-      toast.error("O título precisa ter pelo menos 3 caracteres.");
+      toast.error(t("O título precisa ter pelo menos 3 caracteres."));
       return;
     }
     setBusy(true);
     try {
       await adminApi("/modules", { method: "POST", body: { courseId: course.id, title } });
       setNewModule(null);
-      toast.success("Módulo adicionado");
+      toast.success(t("Módulo adicionado"));
       await reload();
     } catch (err) {
-      toast.error((err as Error).message);
+      toast.error(t((err as Error).message));
     } finally {
       setBusy(false);
     }
@@ -170,26 +173,28 @@ export function CurriculumEditor({ course, setCourse, reload, generating, onEdit
     if (!toDelete) return;
     try {
       await adminApi(`/${toDelete.kind === "module" ? "modules" : "lessons"}/${toDelete.id}`, { method: "DELETE" });
-      toast.success(toDelete.kind === "module" ? "Módulo excluído" : "Aula excluída");
+      toast.success(toDelete.kind === "module" ? t("Módulo excluído") : t("Aula excluída"));
       await reload();
     } catch (err) {
-      toast.error((err as Error).message);
+      toast.error(t((err as Error).message));
       throw err;
     }
   }
 
   const deletingModule = toDelete?.kind === "module" ? modules.find((m) => m.id === toDelete.id) : undefined;
+  const deletingLessons = deletingModule?.lessons.length ?? 0;
 
   return (
     <div className="space-y-4" aria-busy={busy}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">
-          {plural(modules.length, "módulo", "módulos")} · {plural(totalLessons, "aula", "aulas")}. Use as setas para
-          reordenar.
+          {modules.length === 1 ? t("{n} módulo", { n: modules.length }) : t("{n} módulos", { n: modules.length })} ·{" "}
+          {totalLessons === 1 ? t("{n} aula", { n: totalLessons }) : t("{n} aulas", { n: totalLessons })}.{" "}
+          {t("Use as setas para reordenar.")}
         </p>
         {busy && (
           <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground" role="status">
-            <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> Salvando…
+            <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> {t("Salvando…")}
           </span>
         )}
       </div>
@@ -197,11 +202,11 @@ export function CurriculumEditor({ course, setCourse, reload, generating, onEdit
       {modules.length === 0 && newModule === null && (
         <EmptyState
           icon={Layers}
-          title="Nenhum módulo ainda"
-          description="Organize o curso em módulos e adicione as aulas de cada um."
+          title={t("Nenhum módulo ainda")}
+          description={t("Organize o curso em módulos e adicione as aulas de cada um.")}
           action={
             <Button onClick={() => setNewModule("")}>
-              <Plus aria-hidden="true" /> Adicionar módulo
+              <Plus aria-hidden="true" /> {t("Adicionar módulo")}
             </Button>
           }
         />
@@ -229,15 +234,15 @@ export function CurriculumEditor({ course, setCourse, reload, generating, onEdit
                       value={renaming.title}
                       onChange={(e) => setRenaming({ id: m.id, title: e.target.value })}
                       onKeyDown={(e) => e.key === "Escape" && setRenaming(null)}
-                      aria-label="Título do módulo"
+                      aria-label={t("Título do módulo")}
                       autoFocus
                       maxLength={160}
                       className="h-9 rounded-lg bg-background"
                     />
-                    <Button type="submit" size="icon" aria-label="Salvar título" disabled={busy}>
+                    <Button type="submit" size="icon" aria-label={t("Salvar título")} disabled={busy}>
                       <Check aria-hidden="true" />
                     </Button>
-                    <Button type="button" variant="ghost" size="icon" aria-label="Cancelar" onClick={() => setRenaming(null)}>
+                    <Button type="button" variant="ghost" size="icon" aria-label={t("Cancelar")} onClick={() => setRenaming(null)}>
                       <X aria-hidden="true" />
                     </Button>
                   </form>
@@ -245,7 +250,8 @@ export function CurriculumEditor({ course, setCourse, reload, generating, onEdit
                   <div className="min-w-0 flex-1">
                     <h3 className="truncate text-sm font-semibold sm:text-base">{m.title}</h3>
                     <p className="text-xs text-muted-foreground">
-                      {plural(m.lessons.length, "aula", "aulas")} · {formatDuration(minutes)}
+                      {m.lessons.length === 1 ? t("{n} aula", { n: m.lessons.length }) : t("{n} aulas", { n: m.lessons.length })} ·{" "}
+                      {formatDuration(minutes)}
                     </p>
                   </div>
                 )}
@@ -254,7 +260,7 @@ export function CurriculumEditor({ course, setCourse, reload, generating, onEdit
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      aria-label={`Mover módulo ${m.title} para cima`}
+                      aria-label={t("Mover módulo {title} para cima", { title: m.title })}
                       disabled={busy || mi === 0}
                       onClick={() => moveModule(mi, -1)}
                     >
@@ -263,7 +269,7 @@ export function CurriculumEditor({ course, setCourse, reload, generating, onEdit
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      aria-label={`Mover módulo ${m.title} para baixo`}
+                      aria-label={t("Mover módulo {title} para baixo", { title: m.title })}
                       disabled={busy || mi === modules.length - 1}
                       onClick={() => moveModule(mi, 1)}
                     >
@@ -271,23 +277,23 @@ export function CurriculumEditor({ course, setCourse, reload, generating, onEdit
                     </Button>
                     <DropdownMenu>
                       <DropdownMenuTrigger
-                        render={<Button variant="ghost" size="icon-sm" aria-label={`Mais ações do módulo ${m.title}`} disabled={busy} />}
+                        render={<Button variant="ghost" size="icon-sm" aria-label={t("Mais ações do módulo {title}", { title: m.title })} disabled={busy} />}
                       >
                         <MoreHorizontal aria-hidden="true" />
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end" className="w-44">
                         <DropdownMenuItem onClick={() => setRenaming({ id: m.id, title: m.title })}>
-                          <PencilLine aria-hidden="true" /> Renomear
+                          <PencilLine aria-hidden="true" /> {t("Renomear")}
                         </DropdownMenuItem>
                         <DropdownMenuItem onClick={() => onAddLesson(m.id)}>
-                          <Plus aria-hidden="true" /> Adicionar aula
+                          <Plus aria-hidden="true" /> {t("Adicionar aula")}
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
                           variant="destructive"
                           onClick={() => setToDelete({ kind: "module", id: m.id, title: m.title })}
                         >
-                          <Trash2 aria-hidden="true" /> Excluir módulo
+                          <Trash2 aria-hidden="true" /> {t("Excluir módulo")}
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
@@ -313,7 +319,7 @@ export function CurriculumEditor({ course, setCourse, reload, generating, onEdit
                           )}
                         >
                           <TypeIcon className="size-4" aria-hidden="true" />
-                          <span className="sr-only">{l.type === "video" ? "Vídeo" : "Texto"}</span>
+                          <span className="sr-only">{l.type === "video" ? t("Vídeo") : t("Texto")}</span>
                         </span>
                         <button
                           type="button"
@@ -330,7 +336,7 @@ export function CurriculumEditor({ course, setCourse, reload, generating, onEdit
                           <Button
                             variant="ghost"
                             size="icon-sm"
-                            aria-label={`Mover aula ${l.title} para cima`}
+                            aria-label={t("Mover aula {title} para cima", { title: l.title })}
                             disabled={busy || first}
                             onClick={() => moveLesson(mi, li, -1)}
                           >
@@ -339,7 +345,7 @@ export function CurriculumEditor({ course, setCourse, reload, generating, onEdit
                           <Button
                             variant="ghost"
                             size="icon-sm"
-                            aria-label={`Mover aula ${l.title} para baixo`}
+                            aria-label={t("Mover aula {title} para baixo", { title: l.title })}
                             disabled={busy || last}
                             onClick={() => moveLesson(mi, li, 1)}
                           >
@@ -349,7 +355,7 @@ export function CurriculumEditor({ course, setCourse, reload, generating, onEdit
                             variant="ghost"
                             size="icon-sm"
                             className="hidden sm:inline-flex"
-                            aria-label={`Editar aula ${l.title}`}
+                            aria-label={t("Editar aula {title}", { title: l.title })}
                             onClick={() => onEditLesson(l)}
                           >
                             <PencilLine aria-hidden="true" />
@@ -358,7 +364,7 @@ export function CurriculumEditor({ course, setCourse, reload, generating, onEdit
                             variant="ghost"
                             size="icon-sm"
                             className="text-muted-foreground hover:text-destructive"
-                            aria-label={`Excluir aula ${l.title}`}
+                            aria-label={t("Excluir aula {title}", { title: l.title })}
                             disabled={busy}
                             onClick={() => setToDelete({ kind: "lesson", id: l.id, title: l.title })}
                           >
@@ -370,11 +376,11 @@ export function CurriculumEditor({ course, setCourse, reload, generating, onEdit
                   })}
                 </ol>
               ) : (
-                <p className="px-4 py-5 text-center text-sm text-muted-foreground">Este módulo ainda não tem aulas.</p>
+                <p className="px-4 py-5 text-center text-sm text-muted-foreground">{t("Este módulo ainda não tem aulas.")}</p>
               )}
               <div className="border-t px-3 py-2 sm:px-4">
                 <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => onAddLesson(m.id)}>
-                  <Plus aria-hidden="true" /> Adicionar aula
+                  <Plus aria-hidden="true" /> {t("Adicionar aula")}
                 </Button>
               </div>
             </li>
@@ -394,18 +400,18 @@ export function CurriculumEditor({ course, setCourse, reload, generating, onEdit
             value={newModule}
             onChange={(e) => setNewModule(e.target.value)}
             onKeyDown={(e) => e.key === "Escape" && setNewModule(null)}
-            placeholder="Título do novo módulo"
-            aria-label="Título do novo módulo"
+            placeholder={t("Título do novo módulo")}
+            aria-label={t("Título do novo módulo")}
             autoFocus
             maxLength={160}
             className="h-10 rounded-xl"
           />
           <div className="flex gap-2">
             <Button type="submit" className="h-10 flex-1 rounded-xl sm:flex-none" disabled={busy}>
-              {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Plus aria-hidden="true" />} Adicionar
+              {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Plus aria-hidden="true" />} {t("Adicionar")}
             </Button>
             <Button type="button" variant="ghost" className="h-10 rounded-xl" onClick={() => setNewModule(null)}>
-              Cancelar
+              {t("Cancelar")}
             </Button>
           </div>
         </form>
@@ -416,7 +422,7 @@ export function CurriculumEditor({ course, setCourse, reload, generating, onEdit
             onClick={() => setNewModule("")}
             className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed py-4 text-sm font-medium text-muted-foreground transition-colors outline-none hover:border-foreground/30 hover:bg-card hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
           >
-            <Plus className="size-4" aria-hidden="true" /> Adicionar módulo
+            <Plus className="size-4" aria-hidden="true" /> {t("Adicionar módulo")}
           </button>
         )
       )}
@@ -424,19 +430,21 @@ export function CurriculumEditor({ course, setCourse, reload, generating, onEdit
       <ConfirmDialog
         open={toDelete !== null}
         onOpenChange={(o) => !o && setToDelete(null)}
-        title={toDelete?.kind === "module" ? "Excluir módulo?" : "Excluir aula?"}
+        title={toDelete?.kind === "module" ? t("Excluir módulo?") : t("Excluir aula?")}
         description={
           toDelete && (
             <p>
               <strong className="text-foreground">{toDelete.title}</strong>{" "}
               {toDelete.kind === "module"
-                ? `será excluído com ${plural(deletingModule?.lessons.length ?? 0, "aula", "aulas")} e o progresso dos alunos nelas.`
-                : "será excluída, junto com o progresso dos alunos nela."}{" "}
-              Essa ação não pode ser desfeita.
+                ? deletingLessons === 1
+                  ? t("será excluído com {n} aula e o progresso dos alunos nela.", { n: deletingLessons })
+                  : t("será excluído com {n} aulas e o progresso dos alunos nelas.", { n: deletingLessons })
+                : t("será excluída, junto com o progresso dos alunos nela.")}{" "}
+              {t("Essa ação não pode ser desfeita.")}
             </p>
           )
         }
-        confirmLabel={toDelete?.kind === "module" ? "Excluir módulo" : "Excluir aula"}
+        confirmLabel={toDelete?.kind === "module" ? t("Excluir módulo") : t("Excluir aula")}
         onConfirm={confirmDelete}
       />
     </div>

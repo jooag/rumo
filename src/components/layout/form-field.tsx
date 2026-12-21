@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 
 type FormFieldProps = Omit<React.ComponentProps<"input">, "id"> & {
@@ -29,6 +30,7 @@ export function FormField({
   const errorId = `${id}-error`;
   const hintId = `${id}-hint`;
   const [reveal, setReveal] = useState(false);
+  const t = useT();
   const isPassword = type === "password";
   const describedBy = [error ? errorId : null, hint && !error ? hintId : null].filter(Boolean).join(" ");
 
@@ -55,7 +57,7 @@ export function FormField({
           <button
             type="button"
             onClick={() => setReveal((v) => !v)}
-            aria-label={reveal ? "Ocultar senha" : "Mostrar senha"}
+            aria-label={reveal ? t("Ocultar senha") : t("Mostrar senha")}
             aria-pressed={reveal}
             className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-xl text-muted-foreground transition-colors hover:text-foreground"
           >

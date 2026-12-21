@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useT } from "@/i18n/client";
 import { courseUpdateSchema, MAX_STARTER_QUESTIONS } from "@/lib/admin-schemas";
 import { cn } from "@/lib/utils";
 
@@ -37,6 +38,7 @@ const toDraft = (c: EditorCourse): Draft => ({
 });
 
 export function CourseDetailsForm({ course, onSaved }: { course: EditorCourse; onSaved: () => Promise<void> }) {
+  const t = useT();
   const [draft, setDraft] = useState<Draft>(() => toDraft(course));
   const [base, setBase] = useState<Draft>(() => toDraft(course));
   const [newQuestion, setNewQuestion] = useState("");
@@ -59,7 +61,8 @@ export function CourseDetailsForm({ course, onSaved }: { course: EditorCourse; o
     const payload = { ...draft, starterQuestions: draft.starterQuestions.map((q) => q.trim()).filter(Boolean) };
     const parsed = courseUpdateSchema.safeParse(payload);
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message);
+      const message = parsed.error.issues[0]?.message;
+      setError(message && t(message));
       return;
     }
     setError(undefined);
@@ -68,10 +71,10 @@ export function CourseDetailsForm({ course, onSaved }: { course: EditorCourse; o
       await adminApi(`/courses/${course.id}`, { method: "PATCH", body: parsed.data });
       setBase(payload);
       setDraft(payload);
-      toast.success("Detalhes salvos");
+      toast.success(t("Detalhes salvos"));
       await onSaved();
     } catch (err) {
-      setError((err as Error).message);
+      setError(t((err as Error).message));
     } finally {
       setPending(false);
     }
@@ -86,32 +89,32 @@ export function CourseDetailsForm({ course, onSaved }: { course: EditorCourse; o
       )}
 
       <section className="space-y-5 rounded-2xl border bg-card p-4 shadow-soft md:p-6" aria-labelledby="sec-basics">
-        <h2 id="sec-basics" className="text-base">Informações básicas</h2>
+        <h2 id="sec-basics" className="text-base">{t("Informações básicas")}</h2>
         <FormField
-          label="Título"
+          label={t("Título")}
           value={draft.title}
           onChange={(e) => set("title", e.target.value)}
           maxLength={160}
           disabled={pending}
           hint={
             <>
-              Endereço público: <code className="font-mono">/cursos/{course.slug}</code> (não muda ao renomear).
+              {t("Endereço público:")} <code className="font-mono">/cursos/{course.slug}</code> {t("(não muda ao renomear).")}
             </>
           }
         />
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
-            <Label htmlFor="cd-track">Trilha</Label>
+            <Label htmlFor="cd-track">{t("Trilha")}</Label>
             <TrackSelect id="cd-track" value={draft.track} onChange={(v) => set("track", v)} disabled={pending} />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="cd-level">Nível</Label>
+            <Label htmlFor="cd-level">{t("Nível")}</Label>
             <LevelSelect id="cd-level" value={draft.level} onChange={(v) => set("level", v)} disabled={pending} />
           </div>
         </div>
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <Label htmlFor="cd-summary">Resumo</Label>
+            <Label htmlFor="cd-summary">{t("Resumo")}</Label>
             <span className={cn("text-xs tabular-nums", draft.summary.length > 300 ? "text-destructive" : "text-muted-foreground")}>
               {draft.summary.length}/300
             </span>
@@ -122,18 +125,18 @@ export function CourseDetailsForm({ course, onSaved }: { course: EditorCourse; o
             onChange={(e) => set("summary", e.target.value)}
             disabled={pending}
             rows={2}
-            placeholder="Uma ou duas frases que aparecem no card do curso."
+            placeholder={t("Uma ou duas frases que aparecem no card do curso.")}
             className="rounded-xl bg-card shadow-soft"
           />
         </div>
       </section>
 
-      <section className="rounded-2xl border bg-card p-4 shadow-soft md:p-6" aria-label="Descrição">
+      <section className="rounded-2xl border bg-card p-4 shadow-soft md:p-6" aria-label={t("Descrição")}>
         <MarkdownField
-          label="Descrição (markdown)"
+          label={t("Descrição (markdown)")}
           value={draft.descriptionMd}
           onChange={(v) => set("descriptionMd", v)}
-          placeholder="## O que você vai aprender…"
+          placeholder={t("## O que você vai aprender…")}
           disabled={pending}
           minRows={8}
         />
@@ -145,9 +148,9 @@ export function CourseDetailsForm({ course, onSaved }: { course: EditorCourse; o
             <MessageCircleQuestion className="size-4.5" aria-hidden="true" />
           </div>
           <div>
-            <h2 id="sec-questions" className="text-base">Perguntas sugeridas ao tutor</h2>
+            <h2 id="sec-questions" className="text-base">{t("Perguntas sugeridas ao tutor")}</h2>
             <p className="text-sm text-muted-foreground">
-              Até {MAX_STARTER_QUESTIONS} perguntas que o tutor consegue responder com as aulas deste curso.
+              {t("Até {n} perguntas que o tutor consegue responder com as aulas deste curso.", { n: MAX_STARTER_QUESTIONS })}
             </p>
           </div>
         </div>
@@ -158,7 +161,7 @@ export function CourseDetailsForm({ course, onSaved }: { course: EditorCourse; o
                 <span className="w-5 shrink-0 text-right font-mono text-xs text-muted-foreground tabular-nums">{i + 1}.</span>
                 <Input
                   value={q}
-                  aria-label={`Pergunta ${i + 1}`}
+                  aria-label={t("Pergunta {n}", { n: i + 1 })}
                   onChange={(e) =>
                     set(
                       "starterQuestions",
@@ -173,7 +176,7 @@ export function CourseDetailsForm({ course, onSaved }: { course: EditorCourse; o
                   type="button"
                   variant="ghost"
                   size="icon"
-                  aria-label={`Remover pergunta ${i + 1}`}
+                  aria-label={t("Remover pergunta {n}", { n: i + 1 })}
                   onClick={() => set("starterQuestions", draft.starterQuestions.filter((_, j) => j !== i))}
                   disabled={pending}
                 >
@@ -184,7 +187,7 @@ export function CourseDetailsForm({ course, onSaved }: { course: EditorCourse; o
           </ol>
         ) : (
           <p className="rounded-xl border border-dashed px-4 py-3 text-sm text-muted-foreground">
-            Nenhuma pergunta sugerida. Os alunos verão o campo do tutor vazio.
+            {t("Nenhuma pergunta sugerida. Os alunos verão o campo do tutor vazio.")}
           </p>
         )}
         {canAddQuestion && (
@@ -198,8 +201,8 @@ export function CourseDetailsForm({ course, onSaved }: { course: EditorCourse; o
                   addQuestion();
                 }
               }}
-              placeholder="Ex.: Qual a diferença entre zero-shot e few-shot?"
-              aria-label="Nova pergunta sugerida"
+              placeholder={t("Ex.: Qual a diferença entre zero-shot e few-shot?")}
+              aria-label={t("Nova pergunta sugerida")}
               disabled={pending}
               maxLength={200}
               className="h-10 rounded-xl"
@@ -211,7 +214,7 @@ export function CourseDetailsForm({ course, onSaved }: { course: EditorCourse; o
               onClick={addQuestion}
               disabled={pending || newQuestion.trim().length < 5}
             >
-              <Plus aria-hidden="true" /> Adicionar
+              <Plus aria-hidden="true" /> {t("Adicionar")}
             </Button>
           </div>
         )}
@@ -219,14 +222,14 @@ export function CourseDetailsForm({ course, onSaved }: { course: EditorCourse; o
 
       <div className="sticky bottom-20 z-10 flex items-center justify-end gap-3 rounded-2xl border bg-background/85 p-3 shadow-lifted backdrop-blur-xl md:bottom-4">
         <p className="mr-auto pl-1 text-xs text-muted-foreground" aria-live="polite">
-          {dirty ? "Alterações não salvas" : "Tudo salvo"}
+          {dirty ? t("Alterações não salvas") : t("Tudo salvo")}
         </p>
         <Button type="button" variant="ghost" disabled={!dirty || pending} onClick={() => setDraft(base)}>
-          Descartar
+          {t("Descartar")}
         </Button>
         <Button type="submit" disabled={!dirty || pending}>
           {pending ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Save aria-hidden="true" />}
-          Salvar detalhes
+          {t("Salvar detalhes")}
         </Button>
       </div>
     </form>

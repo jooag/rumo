@@ -3,6 +3,7 @@
 import { TrackBadge } from "@/components/layout/track-badge";
 import { getTrack, type TrackSlug } from "@/components/layout/tracks";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useT } from "@/i18n/client";
 import { COURSE_LEVELS, LEVEL_LABELS, TRACK_SLUGS } from "@/lib/admin-schemas";
 import { cn } from "@/lib/utils";
 
@@ -21,6 +22,7 @@ export function TrackSelect({
   disabled?: boolean;
   className?: string;
 }) {
+  const t = useT();
   return (
     <Select value={value} onValueChange={(v) => v && onChange(v as TrackSlug)} disabled={disabled}>
       <SelectTrigger id={id} className={cn(triggerCls, className)}>
@@ -30,7 +32,7 @@ export function TrackSelect({
         {TRACK_SLUGS.map((slug) => (
           <SelectItem key={slug} value={slug} className="py-1.5">
             <TrackBadge track={slug} />
-            <span className="text-xs text-muted-foreground">{getTrack(slug).tagline}</span>
+            <span className="text-xs text-muted-foreground">{t(getTrack(slug).tagline)}</span>
           </SelectItem>
         ))}
       </SelectContent>
@@ -53,15 +55,16 @@ export function LevelSelect({
   disabled?: boolean;
   className?: string;
 }) {
+  const t = useT();
   return (
     <Select value={value} onValueChange={(v) => v && onChange(v as Level)} disabled={disabled}>
       <SelectTrigger id={id} className={cn(triggerCls, className)}>
-        <SelectValue>{(v: Level) => LEVEL_LABELS[v]}</SelectValue>
+        <SelectValue>{(v: Level) => t(LEVEL_LABELS[v])}</SelectValue>
       </SelectTrigger>
       <SelectContent>
         {COURSE_LEVELS.map((l) => (
           <SelectItem key={l} value={l}>
-            {LEVEL_LABELS[l]}
+            {t(LEVEL_LABELS[l])}
           </SelectItem>
         ))}
       </SelectContent>

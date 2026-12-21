@@ -1,8 +1,10 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { APICallError, Output, RetryError, streamText, type LanguageModel, type ModelMessage } from "ai";
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
+import type { Locale } from "@/i18n/config";
+import { translate, type TVars } from "@/i18n/translate";
 import type { AuthSession } from "@/server/auth/guards";
 import { TUTOR_ANSWER_PREFIX } from "@/server/cache/keys";
 import { incrementDailyCounter, rateLimit } from "@/server/cache/rate-limit";
@@ -38,6 +40,12 @@ import {
 // ─── Limits ─────────────────────────────────────────────────────────────────
 
 export const USER_LIMIT = { limit: 20, windowSeconds: 3600 } as const;
+/**
+ * Demo guests (user.is_guest, POST /api/v1/demo/guest) share the free Gemini
+ * quota with everyone: at most this many questions in total (all threads, all
+ * time — guests are deleted 24h after creation anyway).
+ */
+export const GUEST_TUTOR_QUESTION_CAP = 15;
 /** SPEC M4: "last 6 turns of tutor_messages are sent as conversation" (a turn = user + assistant). */
 export const HISTORY_TURNS = 6;
 /** Messages in 6 turns (each turn is a user message + its assistant reply). */
@@ -50,15 +58,28 @@ const DAILY_PREFIX = "tutor:day";
 /** If the global limiter frees a slot within this many seconds, wait instead of failing. */
 const MAX_QUEUE_WAIT_SECONDS = 5;
 
+/**
+ * `message` is the pt-BR source text (gettext key, may contain {placeholders}
+ * filled from `vars`); `.message` is the Portuguese text, and
+ * `localizedMessage(locale)` the text in the student's language (English from
+ * src/i18n/catalog/en-tutor.ts).
+ */
 export class TutorError extends Error {
+  readonly source: string;
   constructor(
     readonly status: 400 | 403 | 404 | 429 | 502 | 503,
     readonly code: string,
     message: string,
     readonly retryAfterSeconds?: number,
+    readonly vars?: TVars,
   ) {
-    super(message);
+    super(translate("pt", message, vars));
+    this.source = message;
     this.name = "TutorError";
+  }
+
+  localizedMessage(locale: Locale): string {
+    return translate(locale, this.source, this.vars);
   }
 }
 
@@ -153,6 +174,8 @@ export type GroundedRunOptions = {
   /** Course tutor: the course title. Global tutor: null (prompt names "every enrolled course"). */
   courseTitle: string | null;
   scope: readonly ScopeLesson[];
+  /** Answer language (UI locale). Default "pt". `scope` must hold the lesson text in this locale. */
+  locale?: Locale;
   question: string;
   history?: ModelMessage[];
   forceTier?: Tier;
@@ -210,7 +233,7 @@ export async function runGroundedAnswer(opts: GroundedRunOptions): Promise<Groun
   let streamError: unknown = null;
   const result = streamText({
     model: opts.models?.tutor ?? tutorModel(),
-    system: buildAnswerSystemPrompt(opts.courseTitle, renderLessons(selected)),
+    system: buildAnswerSystemPrompt(opts.courseTitle, renderLessons(selected), opts.locale ?? "pt"),
     messages: [...(opts.history ?? []), { role: "user", content: opts.question }],
     output: Output.object({ name: "tutor_answer", schema: answerSchema }),
     providerOptions: lowThinking,
@@ -242,6 +265,7 @@ export async function runGroundedAnswer(opts: GroundedRunOptions): Promise<Groun
   usage.inputTokens += total.inputTokens ?? 0;
   usage.outputTokens += total.outputTokens ?? 0;
 
+  // Same (localized) text that went into the prompt above.
   const grounded = decideAnswer(output, new Map(selected.map((l) => [l.id, l.contentMd])));
   if (grounded.check.dropped.length > 0) {
     console.info(
@@ -287,6 +311,7 @@ type ResolvedScope = {
  * published course, matching their read access to any course).
  */
 async function resolveGlobalScope(session: AuthSession): Promise<ResolvedScope> {
+  // Locale does not matter here: the global prompt names no course.
   const rows =
     session.user.role === "admin"
       ? await db
@@ -315,9 +340,13 @@ async function resolveGlobalScope(session: AuthSession): Promise<ResolvedScope> 
   };
 }
 
-export async function resolveTutorScope(session: AuthSession, input: TutorScopeInput): Promise<ResolvedScope> {
+export async function resolveTutorScope(
+  session: AuthSession,
+  input: TutorScopeInput,
+  locale: Locale = "pt",
+): Promise<ResolvedScope> {
   if (input.kind === "global") return resolveGlobalScope(session);
-  const course = await assertTutorAccess(session, input.courseId);
+  const course = await assertTutorAccess(session, input.courseId, locale);
   return {
     kind: "course",
     courseId: course.id,
@@ -330,10 +359,16 @@ export async function resolveTutorScope(session: AuthSession, input: TutorScopeI
 }
 
 /** 404 for unknown/unpublished courses (admins may use drafts), 403 when not enrolled. */
-export async function assertTutorAccess(session: AuthSession, courseId: string): Promise<CourseRow> {
+export async function assertTutorAccess(session: AuthSession, courseId: string, locale: Locale = "pt"): Promise<CourseRow> {
   if (!z.uuid().safeParse(courseId).success) throw new TutorError(404, "NOT_FOUND", "Curso não encontrado.");
   const [course] = await db
-    .select({ id: courses.id, title: courses.title, slug: courses.slug, status: courses.status, updatedAt: courses.updatedAt })
+    .select({
+      id: courses.id,
+      title: locale === "en" ? sql<string>`coalesce(${courses.titleEn}, ${courses.title})` : courses.title,
+      slug: courses.slug,
+      status: courses.status,
+      updatedAt: courses.updatedAt,
+    })
     .from(courses)
     .where(eq(courses.id, courseId))
     .limit(1);
@@ -351,16 +386,25 @@ export function validateQuestion(raw: unknown): string {
   const q = typeof raw === "string" ? raw.trim() : "";
   if (q.length === 0) throw new TutorError(400, "EMPTY_MESSAGE", "Escreva uma pergunta.");
   if (q.length > TUTOR_MAX_MESSAGE_CHARS) {
-    throw new TutorError(400, "MESSAGE_TOO_LONG", `A pergunta pode ter no máximo ${TUTOR_MAX_MESSAGE_CHARS} caracteres.`);
+    throw new TutorError(400, "MESSAGE_TOO_LONG", "A pergunta pode ter no máximo {max} caracteres.", undefined, {
+      max: TUTOR_MAX_MESSAGE_CHARS,
+    });
   }
   return q;
 }
 
 type CachedAnswer = { answer: string; refused: boolean; citations: TutorCitation[] };
 
-export function answerCacheKey(scopeKey: string, scopeUpdatedAt: Date, version: string, question: string): string {
+/** Locale is part of the key: the same question gets an English answer on /en and a Portuguese one on /pt. */
+export function answerCacheKey(
+  scopeKey: string,
+  scopeUpdatedAt: Date,
+  version: string,
+  question: string,
+  locale: Locale = "pt",
+): string {
   const h = createHash("sha256")
-    .update(`${scopeKey}\n${scopeUpdatedAt.toISOString()}\n${version}\n${normalizeQuestion(question)}`)
+    .update(`${scopeKey}\n${scopeUpdatedAt.toISOString()}\n${version}\n${locale}\n${normalizeQuestion(question)}`)
     .digest("hex");
   return `${TUTOR_ANSWER_PREFIX}${h}`;
 }
@@ -462,7 +506,21 @@ export type StartTurnOptions = {
   /** Test/eval hook: force the routed tier on a scope that would fit in full context. */
   forceTier?: Tier;
   abortSignal?: AbortSignal;
+  /** Student's UI language: lesson text, answer language, refusal, cache key. Default "pt". */
+  locale?: Locale;
 };
+
+/** Guests: 429 DEMO_TUTOR_LIMIT once they asked GUEST_TUTOR_QUESTION_CAP questions (any thread). */
+async function assertGuestQuota(session: AuthSession): Promise<void> {
+  if (!(session.user as { isGuest?: boolean }).isGuest) return;
+  const [row] = await db
+    .select({ n: count() })
+    .from(tutorMessages)
+    .where(and(eq(tutorMessages.userId, session.user.id), eq(tutorMessages.role, "user")));
+  if ((row?.n ?? 0) >= GUEST_TUTOR_QUESTION_CAP) {
+    throw new TutorError(429, "DEMO_TUTOR_LIMIT", "Limite de perguntas da demonstração atingido.");
+  }
+}
 
 /**
  * Runs every check that can fail with a proper HTTP status (throws TutorError),
@@ -472,9 +530,11 @@ export type StartTurnOptions = {
 export async function startTutorTurn(opts: StartTurnOptions): Promise<AsyncIterable<TutorStreamEvent>> {
   const question = validateQuestion(opts.message);
   const { session } = opts;
+  const locale: Locale = opts.locale ?? "pt";
   const scopeInput: TutorScopeInput = opts.scope ?? { kind: "course", courseId: opts.courseId ?? "" };
-  const target = await resolveTutorScope(session, scopeInput);
+  const target = await resolveTutorScope(session, scopeInput, locale);
   const userId = session.user.id;
+  await assertGuestQuota(session);
 
   const rl = await rateLimit({ key: `tutor:rl:${userId}`, ...USER_LIMIT, failMode: "closed" });
   if (rl.degraded) throw unavailable();
@@ -483,24 +543,31 @@ export async function startTutorTurn(opts: StartTurnOptions): Promise<AsyncItera
     throw new TutorError(
       429,
       "RATE_LIMITED",
-      `Você atingiu o limite de ${USER_LIMIT.limit} perguntas por hora. Tente de novo em ${minutes} min.`,
+      "Você atingiu o limite de {limit} perguntas por hora. Tente de novo em {minutes} min.",
       rl.retryAfterSeconds,
+      { limit: USER_LIMIT.limit, minutes },
     );
   }
 
   const askedAt = new Date();
   const [history, scope] = await Promise.all([
     loadHistory(userId, target.courseId),
-    loadScopeLessons(target.courseIds, { includeDrafts: target.includeDrafts }),
+    loadScopeLessons(target.courseIds, { includeDrafts: target.includeDrafts, locale }),
   ]);
 
   // Answer cache: first-turn questions only (later turns depend on the conversation).
   const cacheKey =
-    history.length === 0 ? answerCacheKey(target.cacheScope, target.updatedAt, contentVersion(scope), question) : null;
+    history.length === 0
+      ? answerCacheKey(target.cacheScope, target.updatedAt, contentVersion(scope), question, locale)
+      : null;
   const cached = cacheKey ? await cacheGet(cacheKey) : null;
 
   if (cached || scope.length === 0) {
-    const answer: CachedAnswer = cached ?? { answer: refusalMessage(target.kind === "global"), refused: true, citations: [] };
+    const answer: CachedAnswer = cached ?? {
+      answer: refusalMessage(target.kind === "global", locale),
+      refused: true,
+      citations: [],
+    };
     return (async function* () {
       yield { type: "start", cached: Boolean(cached) } as const;
       try {
@@ -508,7 +575,11 @@ export async function startTutorTurn(opts: StartTurnOptions): Promise<AsyncItera
         yield { type: "final", ...saved } as const;
       } catch (err) {
         console.error("[tutor] persist failed:", (err as Error)?.message);
-        yield { type: "error", code: "TUTOR_ERROR", message: "Não consegui salvar a conversa. Tente novamente." } as const;
+        yield {
+          type: "error",
+          code: "TUTOR_ERROR",
+          message: translate(locale, "Não consegui salvar a conversa. Tente novamente."),
+        } as const;
       }
     })();
   }
@@ -528,6 +599,7 @@ export async function startTutorTurn(opts: StartTurnOptions): Promise<AsyncItera
     forceTier: opts.forceTier ?? target.forceTier,
     models: opts.models,
     abortSignal: opts.abortSignal,
+    locale,
   });
 }
 
@@ -542,6 +614,7 @@ async function* streamTurn(args: {
   forceTier?: Tier;
   models?: GroundedRunOptions["models"];
   abortSignal?: AbortSignal;
+  locale: Locale;
 }): AsyncGenerator<TutorStreamEvent> {
   yield { type: "start", cached: false };
 
@@ -559,6 +632,7 @@ async function* streamTurn(args: {
   const work = runGroundedAnswer({
     courseTitle: args.target.courseTitle,
     scope: args.scope,
+    locale: args.locale,
     question: args.question,
     history: args.history,
     forceTier: args.forceTier,
@@ -593,14 +667,14 @@ async function* streamTurn(args: {
 
   if (outcome.error || !outcome.run) {
     const e = outcome.error ?? mapModelError(new Error("no result"));
-    yield { type: "error", code: e.code, message: e.message };
+    yield { type: "error", code: e.code, message: e.localizedMessage(args.locale) };
     return;
   }
 
   const { grounded, usage } = outcome.run;
   const answer: CachedAnswer = {
     // Grounding writes the course refusal; the global tutor words it for "your courses".
-    answer: grounded.refused ? refusalMessage(args.target.kind === "global") : grounded.answer,
+    answer: grounded.refused ? refusalMessage(args.target.kind === "global", args.locale) : grounded.answer,
     refused: grounded.refused,
     citations: toCitations(grounded.citations, args.scope),
   };
@@ -631,12 +705,17 @@ async function* streamTurn(args: {
 
 export const HISTORY_PAGE = 50;
 
+/**
+ * The thread is shared across languages (messages are shown as stored);
+ * citation chips use the lesson/course titles in `locale`.
+ */
 export async function listTutorHistory(
   session: AuthSession,
   input: TutorScopeInput | string,
+  locale: Locale = "pt",
 ): Promise<TutorMessage[]> {
   const scopeInput: TutorScopeInput = typeof input === "string" ? { kind: "course", courseId: input } : input;
-  const target = await resolveTutorScope(session, scopeInput);
+  const target = await resolveTutorScope(session, scopeInput, locale);
   const rows = await db
     .select()
     .from(tutorMessages)
@@ -648,7 +727,12 @@ export async function listTutorHistory(
   const ids = [...new Set(rows.flatMap((r) => r.citedLessonIds))];
   const cited = ids.length
     ? await db
-        .select({ id: lessons.id, title: lessons.title, slug: courses.slug, courseTitle: courses.title })
+        .select({
+          id: lessons.id,
+          title: locale === "en" ? sql<string>`coalesce(${lessons.titleEn}, ${lessons.title})` : lessons.title,
+          slug: courses.slug,
+          courseTitle: locale === "en" ? sql<string>`coalesce(${courses.titleEn}, ${courses.title})` : courses.title,
+        })
         .from(lessons)
         .innerJoin(courses, eq(courses.id, lessons.courseId))
         .where(inArray(lessons.id, ids))

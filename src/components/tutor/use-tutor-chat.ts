@@ -20,6 +20,7 @@ export type ChatError = { code: string; message: string; retryAfterSeconds?: num
 
 type Status = "idle" | "loading-history" | "streaming";
 
+/** pt source; the chat translates `error.message` with t() when it renders the banner. */
 const GENERIC_ERROR = "Não consegui falar com o tutor agora. Verifique sua conexão e tente de novo.";
 
 async function readError(res: Response): Promise<ChatError> {

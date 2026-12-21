@@ -1,10 +1,12 @@
 import { Skeleton } from "@/components/ui/skeleton";
+import { getT } from "@/i18n/server";
 
 /** Mirrors the dashboard grid so the layout doesn't jump when data arrives. */
-export function DashboardSkeleton() {
+export async function DashboardSkeleton() {
+  const t = await getT();
   return (
     <div className="space-y-4 md:space-y-6" aria-busy="true">
-      <span className="sr-only">Carregando métricas…</span>
+      <span className="sr-only">{t("Carregando métricas…")}</span>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <Skeleton className="h-9 w-64 rounded-xl" />
         <Skeleton className="h-9 w-48 rounded-lg" />

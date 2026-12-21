@@ -2,6 +2,8 @@ import "server-only";
 import { and, count, desc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/server/db";
 import { courses, enrollments, lessonProgress, lessons, tracks, user } from "@/server/db/schema";
+import type { Locale } from "@/i18n/config";
+import { contentLocale, localized } from "@/server/i18n/content";
 
 export type StudentCourse = {
   courseId: string;
@@ -38,18 +40,23 @@ const likeEscape = (s: string) => s.replace(/[\\%_]/g, "\\$&");
 /**
  * Paginated student list (role = student) with enrollment counters and last activity
  * (latest lesson_progress.last_seen_at, falling back to the latest enrollment).
- * Search matches name or e-mail, case-insensitive.
+ * Search matches name or e-mail, case-insensitive. One-click demo guests
+ * (user.is_guest) are left out of the list and of every count.
  */
 export async function listStudents({
   q = "",
   page = 1,
   pageSize = 20,
+  locale,
 }: {
   q?: string;
   page?: number;
   pageSize?: number;
+  locale?: Locale;
 }): Promise<StudentList> {
-  const conditions: SQL[] = [eq(user.role, "student")];
+  const lang = locale ?? (await contentLocale());
+  const realStudents = and(eq(user.role, "student"), eq(user.isGuest, false))!;
+  const conditions: SQL[] = [realStudents];
   if (q) {
     const term = `%${likeEscape(q)}%`;
     conditions.push(or(ilike(user.name, term), ilike(user.email, term))!);
@@ -108,7 +115,7 @@ export async function listStudents({
           select 1 from ${enrollments} e where e.user_id = "user".id))`.mapWith(Number),
       })
       .from(user)
-      .where(eq(user.role, "student")),
+      .where(realStudents),
   ]);
 
   const ids = rows.map((r) => r.id);
@@ -117,7 +124,7 @@ export async function listStudents({
         .select({
           userId: enrollments.userId,
           courseId: courses.id,
-          title: courses.title,
+          title: localized<string>(lang, courses.title, courses.titleEn),
           track: tracks.slug,
           completedAt: enrollments.completedAt,
           totalLessons: sql<number>`(select count(*) from ${lessons} l where l.course_id = ${courses.id})`.mapWith(

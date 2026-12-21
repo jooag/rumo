@@ -3,8 +3,8 @@ import { createCourse, listCourses } from "@/server/services/admin-courses";
 import { adminRoute, noStore, parseBody } from "../_lib/respond";
 
 /** GET /api/v1/admin/courses — every course (drafts included) with counters. */
-export const GET = adminRoute(async () => {
-  return Response.json({ courses: await listCourses() }, noStore);
+export const GET = adminRoute(async (_req, _ctx, session) => {
+  return Response.json({ courses: await listCourses(session) }, noStore);
 });
 
 /** POST /api/v1/admin/courses — create a draft course. */

@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, Eye, EyeOff, Trash2 } from "lucide-react";
+import { ExternalLink, Eye, EyeOff, Languages, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -10,6 +10,7 @@ import { FadeIn } from "@/components/layout/motion";
 import { PageHeader } from "@/components/layout/page-header";
 import { getTrack } from "@/components/layout/tracks";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { useLocale, useT } from "@/i18n/client";
 import { LEVEL_LABELS } from "@/lib/admin-schemas";
 import { cn } from "@/lib/utils";
 
@@ -17,7 +18,7 @@ import { adminApi } from "./api";
 import { ConfirmDialog } from "./confirm-dialog";
 import { CourseDetailsForm } from "./course-details-form";
 import { CurriculumEditor } from "./curriculum-editor";
-import { formatDateTime, plural } from "./format";
+import { formatDateTime } from "./format";
 import { LessonSheet, type LessonSheetTarget } from "./lesson-sheet";
 import { StatusBadge } from "./status-badge";
 import type { EditorCourse } from "./types";
@@ -32,6 +33,8 @@ const SUMMARY_POLL_MS = 3000;
  * re-fetched (GET /admin/courses/:id) so positions and AI summary states are exact.
  */
 export function CourseEditor({ initialCourse }: { initialCourse: EditorCourse }) {
+  const t = useT();
+  const locale = useLocale();
   const router = useRouter();
   const [course, setCourse] = useState(initialCourse);
   const [generating, setGenerating] = useState<Set<string>>(new Set());
@@ -39,7 +42,7 @@ export function CourseEditor({ initialCourse }: { initialCourse: EditorCourse })
   const [deleting, setDeleting] = useState(false);
   const [statusBusy, setStatusBusy] = useState(false);
   const published = course.status === "published";
-  const t = getTrack(course.track);
+  const track = getTrack(course.track);
 
   /** Re-fetches the course tree from the API (dates/positions straight from the DB). */
   const reload = useCallback(async () => {
@@ -111,14 +114,14 @@ export function CourseEditor({ initialCourse }: { initialCourse: EditorCourse })
     setStatusBusy(true);
     try {
       await adminApi(`/courses/${course.id}`, { method: "PATCH", body: { status: next } });
-      toast.success(next === "published" ? "Curso publicado" : "Curso despublicado", {
+      toast.success(next === "published" ? t("Curso publicado") : t("Curso despublicado"), {
         description:
-          next === "published" ? "Já aparece no catálogo dos alunos." : "Saiu do catálogo; matrículas são mantidas.",
+          next === "published" ? t("Já aparece no catálogo dos alunos.") : t("Saiu do catálogo; matrículas são mantidas."),
       });
       await reload();
       router.refresh();
     } catch (err) {
-      toast.error((err as Error).message);
+      toast.error(t((err as Error).message));
     } finally {
       setStatusBusy(false);
     }
@@ -127,10 +130,10 @@ export function CourseEditor({ initialCourse }: { initialCourse: EditorCourse })
   async function remove() {
     try {
       await adminApi(`/courses/${course.id}?confirm=${encodeURIComponent(course.slug)}`, { method: "DELETE" });
-      toast.success("Curso excluído");
+      toast.success(t("Curso excluído"));
       router.push("/admin/cursos");
     } catch (err) {
-      toast.error((err as Error).message);
+      toast.error(t((err as Error).message));
       throw err;
     }
   }
@@ -138,16 +141,22 @@ export function CourseEditor({ initialCourse }: { initialCourse: EditorCourse })
   const totalLessons = course.modules.reduce((n, m) => n + m.lessons.length, 0);
 
   return (
-    <div className={cn(t.scope, "space-y-6")}>
+    <div className={cn(track.scope, "space-y-6")}>
       <FadeIn>
         <PageHeader
-          eyebrow={`Trilha ${t.name} · ${LEVEL_LABELS[course.level]}`}
+          eyebrow={`${t("Trilha {name}", { name: track.name })} · ${t(LEVEL_LABELS[course.level])}`}
           title={course.title}
           description={
             <span>
-              Atualizado em <time dateTime={String(course.updatedAt)}>{formatDateTime(course.updatedAt)}</time> ·{" "}
-              {plural(course.enrollments, "matrícula", "matrículas")} ·{" "}
-              {plural(course.completions, "conclusão", "conclusões")}
+              {t("Atualizado em")}{" "}
+              <time dateTime={String(course.updatedAt)}>{formatDateTime(course.updatedAt, locale)}</time> ·{" "}
+              {course.enrollments === 1
+                ? t("{n} matrícula", { n: course.enrollments })
+                : t("{n} matrículas", { n: course.enrollments })}{" "}
+              ·{" "}
+              {course.completions === 1
+                ? t("{n} conclusão", { n: course.completions })
+                : t("{n} conclusões", { n: course.completions })}
             </span>
           }
           actions={
@@ -156,27 +165,27 @@ export function CourseEditor({ initialCourse }: { initialCourse: EditorCourse })
                 <Link
                   href={`/cursos/${course.slug}`}
                   target="_blank"
-                  title="Abrir a página pública do curso"
+                  title={t("Abrir a página pública do curso")}
                   className={buttonVariants({ variant: "outline" })}
                 >
-                  <ExternalLink aria-hidden="true" /> Ver como aluno
+                  <ExternalLink aria-hidden="true" /> {t("Ver como aluno")}
                 </Link>
               ) : (
                 <Button
                   variant="outline"
                   disabled
-                  title="Disponível somente para cursos publicados"
+                  title={t("Disponível somente para cursos publicados")}
                   aria-disabled="true"
                 >
-                  <ExternalLink aria-hidden="true" /> Ver como aluno
+                  <ExternalLink aria-hidden="true" /> {t("Ver como aluno")}
                 </Button>
               )}
               <Button variant="outline" onClick={togglePublish} disabled={statusBusy} aria-busy={statusBusy}>
                 {published ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
-                {published ? "Despublicar" : "Publicar"}
+                {published ? t("Despublicar") : t("Publicar")}
               </Button>
               <Button variant="destructive" onClick={() => setDeleting(true)}>
-                <Trash2 aria-hidden="true" /> Excluir
+                <Trash2 aria-hidden="true" /> {t("Excluir")}
               </Button>
             </>
           }
@@ -185,10 +194,15 @@ export function CourseEditor({ initialCourse }: { initialCourse: EditorCourse })
         <div className="flex flex-wrap items-center gap-2.5 pt-3">
           <StatusBadge status={course.status} />
           <span className="text-xs text-muted-foreground">
-            Curso {course.positionInTrack} da trilha · {plural(totalLessons, "aula", "aulas")} ·{" "}
+            {t("Curso {n} da trilha", { n: course.positionInTrack })} ·{" "}
+            {totalLessons === 1 ? t("{n} aula", { n: totalLessons }) : t("{n} aulas", { n: totalLessons })} ·{" "}
             <code className="font-mono">/cursos/{course.slug}</code>
           </span>
         </div>
+        <p className="mt-3 flex items-center gap-2 rounded-xl border border-primary/20 bg-primary/5 px-3.5 py-2 text-sm" role="note">
+          <Languages className="size-4 shrink-0 text-primary" aria-hidden="true" />
+          {locale === "en" ? t("Você está editando a versão em inglês.") : t("Você está editando a versão em português.")}
+        </p>
       </FadeIn>
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
@@ -221,16 +235,17 @@ export function CourseEditor({ initialCourse }: { initialCourse: EditorCourse })
       <ConfirmDialog
         open={deleting}
         onOpenChange={(o) => !o && setDeleting(false)}
-        title="Excluir curso?"
+        title={t("Excluir curso?")}
         description={
           <p>
-            <strong className="text-foreground">{course.title}</strong> será excluído com todos os módulos, aulas,{" "}
-            {plural(course.enrollments, "matrícula", "matrículas")} e o progresso dos alunos. Essa ação não pode ser
-            desfeita.
+            <strong className="text-foreground">{course.title}</strong>{" "}
+            {course.enrollments === 1
+              ? t("será excluído com todos os módulos, aulas, {n} matrícula e o progresso dos alunos. Essa ação não pode ser desfeita.", { n: course.enrollments })
+              : t("será excluído com todos os módulos, aulas, {n} matrículas e o progresso dos alunos. Essa ação não pode ser desfeita.", { n: course.enrollments })}
           </p>
         }
         confirmText={course.slug}
-        confirmLabel="Excluir curso"
+        confirmLabel={t("Excluir curso")}
         onConfirm={remove}
       />
     </div>

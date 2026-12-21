@@ -1,10 +1,14 @@
+"use client";
+
 import { Skeleton } from "@/components/ui/skeleton";
+import { useT } from "@/i18n/client";
 
 /** Static fallback shown while the session is resolved (no layout shift vs. the real shells). */
 export function ShellSkeleton() {
+  const t = useT();
   return (
     <div className="min-h-dvh bg-background" aria-busy="true" aria-live="polite">
-      <span className="sr-only">Carregando…</span>
+      <span className="sr-only">{t("Carregando…")}</span>
       <aside className="fixed inset-y-0 left-0 hidden flex-col gap-3 border-r bg-sidebar p-4 md:flex md:w-[4.5rem] lg:w-64">
         <Skeleton className="mb-4 h-8 w-8 rounded-lg lg:w-28" />
         {Array.from({ length: 4 }).map((_, i) => (

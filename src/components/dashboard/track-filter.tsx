@@ -1,22 +1,24 @@
 import Link from "next/link";
 
 import { TRACK_ORDER, TRACKS } from "@/components/layout/tracks";
+import { getT } from "@/i18n/server";
 import { cn } from "@/lib/utils";
 
 /** Segmented control (plain links → URL is the state, works without JS). */
-export function TrackFilter({ active }: { active: string | null }) {
+export async function TrackFilter({ active }: { active: string | null }) {
+  const t = await getT();
   const options = [
-    { slug: null, label: "Todas" },
+    { slug: null, label: t("Todas") },
     ...TRACK_ORDER.map((s) => ({ slug: s, label: TRACKS[s].name })),
   ];
   return (
-    <nav aria-label="Filtrar por trilha" className="inline-flex rounded-xl border bg-muted/50 p-1">
+    <nav aria-label={t("Filtrar por trilha")} className="inline-flex rounded-xl border bg-muted/50 p-1">
       {options.map(({ slug, label }) => {
         const selected = slug === active;
         const Icon = slug ? TRACKS[slug].icon : null;
         return (
           <Link
-            key={label}
+            key={slug ?? "all"}
             href={slug ? `/admin?track=${slug}` : "/admin"}
             scroll={false}
             aria-current={selected ? "page" : undefined}

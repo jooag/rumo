@@ -2,9 +2,13 @@
 
 import { BookOpen, LayoutDashboard, Users } from "lucide-react";
 
+import { useT } from "@/i18n/client";
+
+import { LocaleToggle } from "./locale-switcher";
 import { Logo } from "./logo";
 import { BottomNav, ShellFrame, SidebarNav, type NavItem } from "./nav";
 import { ThemeToggle } from "./theme-toggle";
+import { GuestBanner } from "./guest-banner";
 import type { ShellUser } from "./types";
 import { UserMenu } from "./user-menu";
 
@@ -31,6 +35,7 @@ export function AdminShell({
   user: ShellUser;
   children: React.ReactNode;
 }) {
+  const t = useT();
   return (
     <ShellFrame
       logo={
@@ -41,6 +46,7 @@ export function AdminShell({
       }
       topBarEnd={
         <>
+          <LocaleToggle className="px-2" />
           <ThemeToggle />
           <UserMenu user={user} />
         </>
@@ -53,7 +59,7 @@ export function AdminShell({
             <AdminTag className="md:hidden lg:inline" />
           </div>
           <p className="mt-4 mb-2 px-6 text-[11px] font-medium tracking-wide text-muted-foreground uppercase md:hidden lg:block">
-            Gestão
+            {t("Gestão")}
           </p>
           <div className="flex-1 md:mt-4 lg:mt-0">
             <SidebarNav items={items} label="Navegação do administrador" />
@@ -65,6 +71,7 @@ export function AdminShell({
       }
       bottomNav={<BottomNav items={items} label="Navegação do administrador" />}
     >
+      <GuestBanner isGuest={!!user.isGuest} />
       {children}
     </ShellFrame>
   );

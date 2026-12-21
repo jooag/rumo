@@ -13,6 +13,7 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => undefined, getAll: () => [], set: () => {}, delete: () => {}, has: () => false }),
 }));
 vi.mock("next/navigation", () => ({
+  unstable_rethrow: () => {},
   redirect: (url: string) => {
     throw new Error(`REDIRECT:${url}`);
   },

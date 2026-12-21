@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useT } from "@/i18n/client";
 
 /**
  * Destructive confirmation. With `confirmText`, the user must type it to enable the action
@@ -24,7 +25,7 @@ export function ConfirmDialog({
   onOpenChange,
   title,
   description,
-  confirmLabel = "Excluir",
+  confirmLabel,
   confirmText,
   onConfirm,
 }: {
@@ -36,9 +37,12 @@ export function ConfirmDialog({
   confirmText?: string;
   onConfirm: () => Promise<void>;
 }) {
+  const t = useT();
   const [typed, setTyped] = useState("");
   const [pending, setPending] = useState(false);
   const blocked = confirmText !== undefined && typed.trim() !== confirmText;
+  // "Digite {text} para confirmar" with the slug rendered as <code> in place of {text}.
+  const [typeBefore, typeAfter = ""] = t("Digite {text} para confirmar").split("{text}");
 
   async function run() {
     setPending(true);
@@ -70,7 +74,9 @@ export function ConfirmDialog({
         {confirmText !== undefined && (
           <div className="space-y-2">
             <Label htmlFor="confirm-text">
-              Digite <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">{confirmText}</code> para confirmar
+              {typeBefore}
+              <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">{confirmText}</code>
+              {typeAfter}
             </Label>
             <Input
               id="confirm-text"
@@ -84,7 +90,7 @@ export function ConfirmDialog({
         )}
         <DialogFooter className="-mx-5 -mb-5 rounded-b-2xl px-5">
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>
-            Cancelar
+            {t("Cancelar")}
           </Button>
           <Button
             className="bg-destructive text-white hover:bg-destructive/90"
@@ -92,7 +98,7 @@ export function ConfirmDialog({
             disabled={pending || blocked}
           >
             {pending && <Loader2 className="animate-spin" aria-hidden="true" />}
-            {confirmLabel}
+            {confirmLabel ?? t("Excluir")}
           </Button>
         </DialogFooter>
       </DialogContent>

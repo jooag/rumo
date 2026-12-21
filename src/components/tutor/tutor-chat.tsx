@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 import { TUTOR_MAX_MESSAGE_CHARS } from "@/server/ai/tutor-types";
 
@@ -21,7 +22,8 @@ function formatRetry(seconds?: number): string | null {
 }
 
 function ErrorBanner({ error, onDismiss }: { error: ChatError; onDismiss: () => void }) {
-  const limited = ["RATE_LIMITED", "TUTOR_BUSY", "MODEL_BUSY", "DAILY_CAP_REACHED"].includes(error.code);
+  const t = useT();
+  const limited = ["RATE_LIMITED", "TUTOR_BUSY", "MODEL_BUSY", "DAILY_CAP_REACHED", "DEMO_TUTOR_LIMIT"].includes(error.code);
   const retry = formatRetry(error.retryAfterSeconds);
   const Icon = limited ? Clock : AlertCircle;
   return (
@@ -36,16 +38,17 @@ function ErrorBanner({ error, onDismiss }: { error: ChatError; onDismiss: () => 
     >
       <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
       <div className="min-w-0 flex-1">
-        <p className="font-medium">{error.message}</p>
-        {limited && retry && error.code !== "DAILY_CAP_REACHED" && (
-          <p className="mt-0.5 text-xs opacity-80">Disponível novamente em cerca de {retry}.</p>
+        {/* Server messages arrive localized; t() also covers client-side (pt source) messages. */}
+        <p className="font-medium">{t(error.message)}</p>
+        {limited && retry && error.code !== "DAILY_CAP_REACHED" && error.code !== "DEMO_TUTOR_LIMIT" && (
+          <p className="mt-0.5 text-xs opacity-80">{t("Disponível novamente em cerca de {retry}.", { retry })}</p>
         )}
       </div>
       <button
         type="button"
         onClick={onDismiss}
         className="-m-1 rounded-md p-1 opacity-70 hover:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
-        aria-label="Fechar aviso"
+        aria-label={t("Fechar aviso")}
       >
         <X className="size-3.5" />
       </button>
@@ -66,6 +69,7 @@ function EmptyState({
   onPick: (q: string) => void;
   disabled: boolean;
 }) {
+  const t = useT();
   return (
     <div className="flex flex-1 flex-col justify-end gap-5 px-4 pt-6 pb-2">
       <div className="relative overflow-hidden rounded-2xl border bg-card p-4 shadow-xs">
@@ -73,17 +77,18 @@ function EmptyState({
         <div className="relative flex items-start gap-3">
           <TutorAvatar className="size-10" />
           <div className="min-w-0">
-            <p className="font-medium">{global ? "Olá! Sou o tutor dos seus cursos." : "Olá! Sou o tutor deste curso."}</p>
+            <p className="font-medium">{global ? t("Olá! Sou o tutor dos seus cursos.") : t("Olá! Sou o tutor deste curso.")}</p>
             <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
               {global ? (
                 <>
-                  Pergunte sobre <span className="font-medium text-foreground">qualquer curso em que você está matriculado</span>.
-                  Eu encontro as aulas certas, respondo só com o que está nelas e mostro de qual aula e curso veio cada resposta.
+                  {t("Pergunte sobre")}{" "}
+                  <span className="font-medium text-foreground">{t("qualquer curso em que você está matriculado")}</span>.{" "}
+                  {t("Eu encontro as aulas certas, respondo só com o que está nelas e mostro de qual aula e curso veio cada resposta.")}
                 </>
               ) : (
                 <>
-                  Pergunte qualquer coisa sobre <span className="font-medium text-foreground">{courseTitle}</span>. Eu respondo só
-                  com o que está nas aulas e mostro de qual aula veio cada resposta.
+                  {t("Pergunte qualquer coisa sobre")} <span className="font-medium text-foreground">{courseTitle}</span>.{" "}
+                  {t("Eu respondo só com o que está nas aulas e mostro de qual aula veio cada resposta.")}
                 </>
               )}
             </p>
@@ -95,7 +100,7 @@ function EmptyState({
         <div>
           <p className="mb-2 flex items-center gap-1.5 px-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
             <MessageCircleQuestion className="size-3.5" aria-hidden />
-            Sugestões para começar
+            {t("Sugestões para começar")}
           </p>
           <ul className="flex flex-col gap-2">
             {starterQuestions.map((q) => (
@@ -118,8 +123,9 @@ function EmptyState({
 }
 
 function HistorySkeleton() {
+  const t = useT();
   return (
-    <div className="flex flex-1 flex-col justify-end gap-4 px-4 py-4" aria-label="Carregando conversa">
+    <div className="flex flex-1 flex-col justify-end gap-4 px-4 py-4" aria-label={t("Carregando conversa")}>
       <Skeleton className="ml-auto h-9 w-2/3 rounded-2xl" />
       <div className="flex gap-2.5">
         <Skeleton className="size-8 rounded-full" />
@@ -146,6 +152,7 @@ export function TutorChat({
   chat: Chat;
   onNavigate: () => void;
 }) {
+  const t = useT();
   const { messages, status, error, setError, send, stop } = chat;
   const [draft, setDraft] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -161,8 +168,8 @@ export function TutorChat({
   }, [messages, status]);
 
   useEffect(() => {
-    const t = setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 250);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 250);
+    return () => clearTimeout(timer);
   }, []);
 
   const submit = async (text: string) => {
@@ -186,7 +193,7 @@ export function TutorChat({
       <header className="flex shrink-0 items-center gap-3 border-b px-4 py-3 pr-12">
         <TutorAvatar className="size-9" />
         <div className="min-w-0">
-          <p className="text-sm leading-tight font-semibold">{global ? "Tutor dos seus cursos" : "Tutor do curso"}</p>
+          <p className="text-sm leading-tight font-semibold">{global ? t("Tutor dos seus cursos") : t("Tutor do curso")}</p>
           <p className="truncate text-xs text-muted-foreground">{courseTitle}</p>
         </div>
       </header>
@@ -238,7 +245,7 @@ export function TutorChat({
           )}
         >
           <label htmlFor="tutor-input" className="sr-only">
-            Sua pergunta
+            {t("Sua pergunta")}
           </label>
           <textarea
             id="tutor-input"
@@ -247,17 +254,17 @@ export function TutorChat({
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={onKeyDown}
-            placeholder="Pergunte sobre as aulas…"
+            placeholder={t("Pergunte sobre as aulas…")}
             aria-invalid={tooLong || undefined}
             aria-describedby="tutor-hint"
             className="field-sizing-content max-h-40 min-h-9 flex-1 resize-none bg-transparent py-2 text-base leading-snug outline-none placeholder:text-muted-foreground md:text-sm"
           />
           {streaming ? (
-            <Button type="button" size="icon" variant="secondary" onClick={stop} aria-label="Parar resposta" className="size-9 rounded-xl">
+            <Button type="button" size="icon" variant="secondary" onClick={stop} aria-label={t("Parar resposta")} className="size-9 rounded-xl">
               <Square className="size-3.5 fill-current" />
             </Button>
           ) : (
-            <Button type="submit" size="icon" disabled={!canSend} aria-label="Enviar pergunta" className="size-9 rounded-xl">
+            <Button type="submit" size="icon" disabled={!canSend} aria-label={t("Enviar pergunta")} className="size-9 rounded-xl">
               <ArrowUp className="size-4" />
             </Button>
           )}
@@ -265,14 +272,14 @@ export function TutorChat({
         <div id="tutor-hint" className="mt-2 flex items-center justify-between gap-2 px-1 text-[11px] text-muted-foreground">
           <span className="inline-flex items-center gap-1">
             <ShieldCheck className="size-3" aria-hidden />
-            Responde só com o conteúdo das aulas
+            {t("Responde só com o conteúdo das aulas")}
           </span>
           {draft.length > TUTOR_MAX_MESSAGE_CHARS * 0.8 ? (
             <span className={cn("font-mono tabular-nums", tooLong && "font-semibold text-destructive")}>
               {draft.trim().length}/{TUTOR_MAX_MESSAGE_CHARS}
             </span>
           ) : (
-            <span className="hidden sm:inline">Enter envia · Shift+Enter quebra linha</span>
+            <span className="hidden sm:inline">{t("Enter envia · Shift+Enter quebra linha")}</span>
           )}
         </div>
       </form>

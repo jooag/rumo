@@ -3,6 +3,7 @@
 import { useId } from "react";
 import { motion, useReducedMotion } from "motion/react";
 
+import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 
 import { type TrackSlug, TRACKS } from "./tracks";
@@ -28,7 +29,7 @@ export function ProgressRing({
   size = 64,
   strokeWidth,
   track,
-  label = "Progresso",
+  label,
   showValue,
   children,
   className,
@@ -41,12 +42,13 @@ export function ProgressRing({
   const withValue = showValue ?? size >= 48;
   // MotionConfig reducedMotion="user" only skips transforms; the dash offset must be handled here.
   const reduceMotion = useReducedMotion();
+  const t = useT();
   const offset = c - (pct / 100) * c;
 
   return (
     <div
       role="progressbar"
-      aria-label={label}
+      aria-label={label ?? t("Progresso")}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={pct}

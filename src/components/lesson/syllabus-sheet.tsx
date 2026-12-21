@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 
 /** Mobile/tablet: course syllabus in a left sheet. Closes on navigation. */
@@ -19,6 +20,7 @@ export function SyllabusSheet({
   scope: string;
   children: React.ReactNode;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   // eslint-disable-next-line react-hooks/set-state-in-effect -- close the sheet after a route change
@@ -32,8 +34,8 @@ export function SyllabusSheet({
         )}
       >
         <ListTree className="size-4" aria-hidden="true" />
-        <span className="sm:hidden">Aulas</span>
-        <span className="hidden sm:inline">Conteúdo do curso</span>
+        <span className="sm:hidden">{t("Aulas")}</span>
+        <span className="hidden sm:inline">{t("Conteúdo do curso")}</span>
       </SheetTrigger>
       <SheetContent side="left" className={cn(scope, "w-[88vw] max-w-sm gap-0 p-0")}>
         <SheetHeader className="border-b p-5 pr-12">

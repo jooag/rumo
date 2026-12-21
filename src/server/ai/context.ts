@@ -1,6 +1,8 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, sql, type SQL } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
+import type { Locale } from "@/i18n/config";
 import { db } from "@/server/db";
 import { courses, lessons, modules } from "@/server/db/schema";
 import { env } from "@/server/env";
@@ -23,11 +25,28 @@ export type ScopeLesson = {
   aiSummary: string | null;
 };
 
-/** Lessons of published courses in `courseIds` (or of any status when `includeDrafts`), in syllabus order. */
+/**
+ * English column when the locale is English and a translation exists, else the
+ * Portuguese source. Same rule as `localized` in src/server/i18n/content.ts,
+ * inlined because that module pulls in next/headers + next/root-params, which
+ * scripts (tutor eval, tsx) cannot load.
+ */
+function inLocale(locale: Locale, pt: AnyPgColumn, en: AnyPgColumn): SQL<string> | AnyPgColumn {
+  return locale === "en" ? sql<string>`coalesce(${en}, ${pt})` : pt;
+}
+
+/**
+ * Lessons of published courses in `courseIds` (or of any status when
+ * `includeDrafts`), in syllabus order. With `locale: "en"` titles and content
+ * are the English versions (Portuguese where a translation is missing): this
+ * is the text the model reads AND the text quotes are verified against.
+ * Summaries (ai_summary, router catalog only) exist in Portuguese only.
+ */
 export async function loadScopeLessons(
   courseIds: readonly string[],
-  opts: { includeDrafts?: boolean } = {},
+  opts: { includeDrafts?: boolean; locale?: Locale } = {},
 ): Promise<ScopeLesson[]> {
+  const locale = opts.locale ?? "pt";
   if (courseIds.length === 0) return [];
   const where = opts.includeDrafts
     ? inArray(lessons.courseId, [...courseIds])
@@ -35,19 +54,19 @@ export async function loadScopeLessons(
   return db
     .select({
       id: lessons.id,
-      title: lessons.title,
-      moduleTitle: modules.title,
+      title: inLocale(locale, lessons.title, lessons.titleEn),
+      moduleTitle: inLocale(locale, modules.title, modules.titleEn),
       courseId: courses.id,
-      courseTitle: courses.title,
+      courseTitle: inLocale(locale, courses.title, courses.titleEn),
       courseSlug: courses.slug,
-      contentMd: lessons.contentMd,
+      contentMd: inLocale(locale, lessons.contentMd, lessons.contentMdEn),
       aiSummary: lessons.aiSummary,
     })
     .from(lessons)
     .innerJoin(modules, eq(modules.id, lessons.moduleId))
     .innerJoin(courses, eq(courses.id, lessons.courseId))
     .where(where)
-    .orderBy(asc(courses.title), asc(modules.position), asc(lessons.position));
+    .orderBy(asc(courses.title), asc(modules.position), asc(lessons.position)) as Promise<ScopeLesson[]>;
 }
 
 /**

@@ -6,6 +6,7 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 
 /**
@@ -13,6 +14,7 @@ import { cn } from "@/lib/utils";
  * and re-renders the server component with fresh numbers.
  */
 export function RefreshButton({ track }: { track: string | null }) {
+  const t = useT();
   const router = useRouter();
   const [posting, setPosting] = useState(false);
   const [refreshing, startTransition] = useTransition();
@@ -27,9 +29,9 @@ export function RefreshButton({ track }: { track: string | null }) {
       });
       if (!res.ok) throw new Error(String(res.status));
       startTransition(() => router.refresh());
-      toast.success("Métricas recalculadas.");
+      toast.success(t("Métricas recalculadas."));
     } catch {
-      toast.error("Não foi possível atualizar as métricas.");
+      toast.error(t("Não foi possível atualizar as métricas."));
     } finally {
       setPosting(false);
     }
@@ -38,7 +40,7 @@ export function RefreshButton({ track }: { track: string | null }) {
   return (
     <Button variant="outline" size="lg" onClick={onClick} disabled={busy} aria-busy={busy}>
       <RefreshCw className={cn(busy && "animate-spin")} aria-hidden="true" />
-      {busy ? "Atualizando…" : "Atualizar"}
+      {busy ? t("Atualizando…") : t("Atualizar")}
     </Button>
   );
 }

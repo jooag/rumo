@@ -9,9 +9,10 @@ import { getTrack } from "@/components/layout/tracks";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useLocale, useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 
-import { formatRelative, plural } from "./format";
+import { formatRelative } from "./format";
 
 /** Client view of the student list (Dates arrive as ISO strings over JSON, Date objects from RSC). */
 type LooseDate = Date | string;
@@ -43,6 +44,8 @@ function initials(name: string): string {
 }
 
 export function StudentTable({ items, total, page, pageSize, pageCount }: Props) {
+  const t = useT();
+  const locale = useLocale();
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -104,17 +107,22 @@ export function StudentTable({ items, total, page, pageSize, pageCount }: Props)
                 ) : (
                   <>
                     <span className="font-mono tabular-nums">{s.completedCourses}</span>
-                    <span className="text-muted-foreground"> / {s.enrollments} cursos</span>
+                    <span className="text-muted-foreground">
+                      {" / "}
+                      {s.enrollments === 1 ? t("{n} curso", { n: s.enrollments }) : t("{n} cursos", { n: s.enrollments })}
+                    </span>
                   </>
                 )}
               </p>
               <p className="text-xs text-muted-foreground">
-                {plural(s.completedLessons, "aula concluída", "aulas concluídas")}
+                {s.completedLessons === 1
+                  ? t("{n} aula concluída", { n: s.completedLessons })
+                  : t("{n} aulas concluídas", { n: s.completedLessons })}
               </p>
             </div>
             <div className="hidden w-28 shrink-0 text-right md:block">
-              <p className="text-xs text-muted-foreground">Última atividade</p>
-              <p className="text-sm">{s.lastActivityAt ? formatRelative(s.lastActivityAt) : "nunca"}</p>
+              <p className="text-xs text-muted-foreground">{t("Última atividade")}</p>
+              <p className="text-sm">{s.lastActivityAt ? formatRelative(s.lastActivityAt, locale) : t("nunca")}</p>
             </div>
           </div>
 
@@ -156,15 +164,15 @@ export function StudentTable({ items, total, page, pageSize, pageCount }: Props)
           type="search"
           value={q}
           onChange={(e) => onSearch(e.target.value)}
-          placeholder="Buscar por nome ou e-mail…"
-          aria-label="Buscar aluno"
+          placeholder={t("Buscar por nome ou e-mail…")}
+          aria-label={t("Buscar aluno")}
           maxLength={100}
           className="h-10 rounded-xl bg-card pr-10 pl-9 shadow-soft"
         />
         {pending ? (
           <Loader2
             className="absolute top-1/2 right-3 size-4 -translate-y-1/2 animate-spin text-muted-foreground"
-            aria-label="Carregando"
+            aria-label={t("Carregando")}
           />
         ) : (
           q && (
@@ -172,7 +180,7 @@ export function StudentTable({ items, total, page, pageSize, pageCount }: Props)
               type="button"
               onClick={() => onSearch("")}
               className="absolute top-1/2 right-2 flex size-6 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
-              aria-label="Limpar busca"
+              aria-label={t("Limpar busca")}
             >
               ×
             </button>
@@ -190,14 +198,20 @@ export function StudentTable({ items, total, page, pageSize, pageCount }: Props)
         <div className="flex flex-col items-center justify-between gap-2 border-t bg-muted/30 px-4 py-2.5 text-xs text-muted-foreground sm:flex-row sm:px-5">
           <p aria-live="polite">
             {total === 0
-              ? "Nenhum aluno"
-              : `${from}–${to} de ${plural(total, "aluno", "alunos")}${currentQ ? ` para “${currentQ}”` : ""}`}
+              ? t("Nenhum aluno")
+              : currentQ
+                ? total === 1
+                  ? t("{from}–{to} de {total} aluno para “{q}”", { from, to, total, q: currentQ })
+                  : t("{from}–{to} de {total} alunos para “{q}”", { from, to, total, q: currentQ })
+                : total === 1
+                  ? t("{from}–{to} de {total} aluno", { from, to, total })
+                  : t("{from}–{to} de {total} alunos", { from, to, total })}
           </p>
-          <nav aria-label="Paginação" className="flex items-center gap-1">
+          <nav aria-label={t("Paginação")} className="flex items-center gap-1">
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label="Página anterior"
+              aria-label={t("Página anterior")}
               disabled={page <= 1 || pending}
               onClick={() => update({ page: String(page - 1) })}
             >
@@ -209,7 +223,7 @@ export function StudentTable({ items, total, page, pageSize, pageCount }: Props)
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label="Próxima página"
+              aria-label={t("Próxima página")}
               disabled={page >= pageCount || pending}
               onClick={() => update({ page: String(page + 1) })}
             >
@@ -224,14 +238,15 @@ export function StudentTable({ items, total, page, pageSize, pageCount }: Props)
 
 /** Empty states for the student directory. */
 export function StudentsEmpty({ filtered }: { filtered: boolean }) {
+  const t = useT();
   return (
     <EmptyState
       icon={filtered ? UserX : Users}
-      title={filtered ? "Nenhum aluno encontrado" : "Nenhum aluno ainda"}
+      title={filtered ? t("Nenhum aluno encontrado") : t("Nenhum aluno ainda")}
       description={
         filtered
-          ? "Ajuste a busca por nome ou e-mail para ver outros alunos."
-          : "Alunos aparecem aqui assim que se cadastram na plataforma."
+          ? t("Ajuste a busca por nome ou e-mail para ver outros alunos.")
+          : t("Alunos aparecem aqui assim que se cadastram na plataforma.")
       }
     />
   );

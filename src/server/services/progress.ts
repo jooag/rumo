@@ -15,6 +15,8 @@ import {
   type ProgressStatus,
 } from "@/server/db/schema";
 import type { AuthSession } from "@/server/auth/guards";
+import type { Locale } from "@/i18n/config";
+import { contentLocale, localized, pick } from "@/server/i18n/content";
 import { invalidateDashboard } from "@/server/cache/keys";
 import {
   listEnrolledCourses,
@@ -92,18 +94,19 @@ export async function enroll(session: AuthSession, courseId: string): Promise<En
 }
 
 // ─── Lesson access ──────────────────────────────────────────────────────────
-async function loadLessonWithCourse(lessonId: string) {
+async function loadLessonWithCourse(lessonId: string, locale: Locale) {
   const [row] = await db
     .select({
       lesson: lessons,
-      moduleTitle: modules.title,
+      moduleTitle: localized<string>(locale, modules.title, modules.titleEn),
       modulePosition: modules.position,
       course: {
         id: courses.id,
         slug: courses.slug,
-        title: courses.title,
+        title: localized<string>(locale, courses.title, courses.titleEn),
         status: courses.status,
         starterQuestions: courses.starterQuestions,
+        starterQuestionsEn: courses.starterQuestionsEn,
       },
       track: { slug: tracks.slug, name: tracks.name },
     })
@@ -121,8 +124,8 @@ async function loadLessonWithCourse(lessonId: string) {
  * courses (non-admins), 403 when the student is not enrolled. Admins can read
  * any lesson.
  */
-async function authorizeLesson(session: AuthSession, lessonId: string) {
-  const row = await loadLessonWithCourse(lessonId);
+async function authorizeLesson(session: AuthSession, lessonId: string, locale?: Locale) {
+  const row = await loadLessonWithCourse(lessonId, locale ?? (await contentLocale()));
   if (!row || (row.course.status !== "published" && !isAdmin(session))) {
     throw new StudentError(404, "NOT_FOUND", "Aula não encontrada.");
   }
@@ -172,8 +175,9 @@ export type LessonView = {
  * Opening a lesson: authorizes, upserts lesson_progress (started, last_seen_at=now)
  * for enrolled users, and returns the player view with syllabus and prev/next.
  */
-export async function openLesson(session: AuthSession, lessonId: string): Promise<LessonView> {
-  const { row, enrollment } = await authorizeLesson(session, lessonId);
+export async function openLesson(session: AuthSession, lessonId: string, locale?: Locale): Promise<LessonView> {
+  const loc = locale ?? (await contentLocale());
+  const { row, enrollment } = await authorizeLesson(session, lessonId, loc);
 
   if (enrollment) {
     await db
@@ -191,7 +195,7 @@ export async function openLesson(session: AuthSession, lessonId: string): Promis
     await invalidateDashboard();
   }
 
-  const { modules: syllabus, flat } = await loadSyllabus(session.user.id, row.course.id);
+  const { modules: syllabus, flat } = await loadSyllabus(session.user.id, row.course.id, loc);
   const idx = flat.findIndex((l) => l.id === lessonId);
   const toNav = (i: number): LessonNavItem =>
     flat[i] ? { id: flat[i].id, title: flat[i].title, type: flat[i].type } : null;
@@ -201,19 +205,27 @@ export async function openLesson(session: AuthSession, lessonId: string): Promis
   return {
     lesson: {
       id: l.id,
-      title: l.title,
+      title: pick(loc, l.title, l.titleEn),
       type: l.type,
-      contentMd: l.contentMd,
+      contentMd: pick(loc, l.contentMd, l.contentMdEn),
       videoUrl: l.videoUrl,
       durationMin: l.durationMin,
-      aiSummary: l.aiSummary,
+      aiSummary: pick(loc, l.aiSummary, l.aiSummaryEn),
       status: flat[idx]?.status ?? null,
       moduleTitle: row.moduleTitle,
       modulePosition: row.modulePosition,
       number: idx + 1,
     },
     course: {
-      ...row.course,
+      id: row.course.id,
+      slug: row.course.slug,
+      title: row.course.title as string,
+      status: row.course.status,
+      starterQuestions: pick(
+        loc,
+        row.course.starterQuestions,
+        row.course.starterQuestionsEn?.length ? row.course.starterQuestionsEn : null,
+      ),
       lessonCount: flat.length,
       lessonsCompleted: completed,
       percent: percentOf(completed, flat.length),
@@ -425,7 +437,7 @@ async function activityDays(userId: string): Promise<Set<string>> {
   return new Set(Array.from(rows, (r) => r.day));
 }
 
-async function findContinue(userId: string, enrolled: CourseCard[]): Promise<ContinueItem | null> {
+async function findContinue(userId: string, enrolled: CourseCard[], locale: Locale): Promise<ContinueItem | null> {
   const open = enrolled.filter((c) => !c.progress.completedAt && c.lessonCount > 0);
   if (open.length === 0) return null;
 
@@ -440,7 +452,7 @@ async function findContinue(userId: string, enrolled: CourseCard[]): Promise<Con
   const courseId = recent.find((r) => openIds.has(r.courseId))?.courseId ?? open[0].id;
   const course = open.find((c) => c.id === courseId)!;
 
-  const { modules: syllabus, flat, resumeLessonId } = await loadSyllabus(userId, courseId);
+  const { modules: syllabus, flat, resumeLessonId } = await loadSyllabus(userId, courseId, locale);
   const lesson = flat.find((l) => l.id === resumeLessonId);
   if (!lesson) return null;
   const mod = syllabus.find((m) => m.lessons.some((l) => l.id === lesson.id))!;
@@ -460,10 +472,11 @@ async function findContinue(userId: string, enrolled: CourseCard[]): Promise<Con
   };
 }
 
-export async function getMyProgress(userId: string): Promise<MyProgress> {
+export async function getMyProgress(userId: string, locale?: Locale): Promise<MyProgress> {
+  const loc = locale ?? (await contentLocale());
   const [enrolled, trackList, days, [totals]] = await Promise.all([
-    listEnrolledCourses(userId),
-    listTracks(userId),
+    listEnrolledCourses(userId, loc),
+    listTracks(userId, loc),
     activityDays(userId),
     db
       .select({
@@ -482,7 +495,7 @@ export async function getMyProgress(userId: string): Promise<MyProgress> {
   });
 
   return {
-    continue: await findContinue(userId, enrolled),
+    continue: await findContinue(userId, enrolled, loc),
     courses: enrolled,
     tracks: trackList.map((t) => ({
       slug: t.slug,
@@ -514,14 +527,15 @@ export type CertificateItem = {
   trackName: string;
 };
 
-export async function listMyCertificates(userId: string): Promise<CertificateItem[]> {
+export async function listMyCertificates(userId: string, locale?: Locale): Promise<CertificateItem[]> {
+  const loc = locale ?? (await contentLocale());
   return db
     .select({
       code: certificates.code,
       issuedAt: certificates.issuedAt,
       courseId: courses.id,
       courseSlug: courses.slug,
-      courseTitle: courses.title,
+      courseTitle: localized<string>(loc, courses.title, courses.titleEn),
       trackSlug: tracks.slug,
       trackName: tracks.name,
     })
@@ -544,14 +558,15 @@ export type CertificateView = CertificateItem & {
  * Certificate by its verification code. Codes are meant to be shared for
  * verification, so any signed-in user may view one.
  */
-export async function getCertificateByCode(code: string): Promise<CertificateView | null> {
+export async function getCertificateByCode(code: string, locale?: Locale): Promise<CertificateView | null> {
+  const loc = locale ?? (await contentLocale());
   const [row] = await db
     .select({
       code: certificates.code,
       issuedAt: certificates.issuedAt,
       courseId: courses.id,
       courseSlug: courses.slug,
-      courseTitle: courses.title,
+      courseTitle: localized<string>(loc, courses.title, courses.titleEn),
       trackSlug: tracks.slug,
       trackName: tracks.name,
       studentName: user.name,

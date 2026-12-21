@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { TrackBadge } from "@/components/layout/track-badge";
 import { getTrack } from "@/components/layout/tracks";
+import { getLocale, getT } from "@/i18n/server";
 import { cn } from "@/lib/utils";
 
 import { formatDuration, plural, type Level } from "./labels";
@@ -21,9 +22,10 @@ export type CourseCardData = {
   progress: { enrolled: boolean; completedAt: Date | string | null; percent: number };
 };
 
-export function CourseCard({ course, className }: { course: CourseCardData; className?: string }) {
-  const t = getTrack(course.track.slug);
-  const Icon = t.icon;
+export async function CourseCard({ course, className }: { course: CourseCardData; className?: string }) {
+  const [t, locale] = await Promise.all([getT(), getLocale()]);
+  const track = getTrack(course.track.slug);
+  const Icon = track.icon;
   const { enrolled, completedAt, percent } = course.progress;
   const done = Boolean(completedAt);
 
@@ -31,7 +33,7 @@ export function CourseCard({ course, className }: { course: CourseCardData; clas
     <Link
       href={`/cursos/${course.slug}`}
       className={cn(
-        t.scope,
+        track.scope,
         "group relative flex h-full flex-col overflow-hidden rounded-2xl border bg-card shadow-soft transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lifted focus-visible:-translate-y-0.5",
         className,
       )}
@@ -49,19 +51,19 @@ export function CourseCard({ course, className }: { course: CourseCardData; clas
           strokeWidth={1.5}
         />
         <span className="absolute top-3 left-4 rounded-full bg-black/15 px-2.5 py-1 font-mono text-[11px] font-medium text-white backdrop-blur-sm">
-          Curso {course.positionInTrack}
+          {t("Curso {n}", { n: course.positionInTrack })}
         </span>
         {done && (
           <span className="absolute top-3 right-3 inline-flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-track-strong shadow-sm dark:bg-black/50 dark:text-white">
             <CheckCircle2 className="size-3.5" aria-hidden="true" />
-            Concluído
+            {t("Concluído")}
           </span>
         )}
       </div>
 
       <div className="flex flex-1 flex-col p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <TrackBadge track={t.slug} />
+          <TrackBadge track={track.slug} />
           <LevelIndicator level={course.level} />
         </div>
         <h3 className="mt-3 text-base leading-snug font-semibold tracking-tight text-balance group-hover:text-track-strong md:text-lg">
@@ -73,23 +75,23 @@ export function CourseCard({ course, className }: { course: CourseCardData; clas
           <div className="flex items-center gap-4 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
               <BookOpen className="size-3.5" aria-hidden="true" />
-              {plural(course.lessonCount, "aula", "aulas")}
+              {plural(course.lessonCount, t("aula"), t("aulas"))}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <Clock3 className="size-3.5" aria-hidden="true" />
-              {formatDuration(course.durationMin)}
+              {formatDuration(course.durationMin, locale)}
             </span>
           </div>
           {enrolled ? (
             <div className="mt-3 flex h-[33px] items-center gap-3 border-t pt-3">
-              <ProgressBar value={percent} size="sm" className="flex-1" label={`Progresso em ${course.title}`} />
+              <ProgressBar value={percent} size="sm" className="flex-1" label={t("Progresso em {course}", { course: course.title })} />
               <span className="font-mono text-xs font-medium tabular-nums">{percent}%</span>
             </div>
           ) : (
             <div className="mt-3 flex items-center justify-between border-t pt-3 text-sm">
-              <span className="text-muted-foreground">Não matriculado</span>
+              <span className="text-muted-foreground">{t("Não matriculado")}</span>
               <span className="inline-flex items-center gap-1 font-medium text-track-strong">
-                Ver curso
+                {t("Ver curso")}
                 <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
               </span>
             </div>

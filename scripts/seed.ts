@@ -12,8 +12,10 @@ import { hashPassword } from "better-auth/crypto";
 import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
+import { Redis } from "ioredis";
 import * as schema from "../src/server/db/schema";
-import type { SeedTrack } from "../src/server/db/seed-data/types";
+import type { SeedCourse, SeedCourseEn, SeedTrack } from "../src/server/db/seed-data/types";
+import { enCourses, enTracks } from "../src/server/db/seed-data/en";
 import flowTrack from "../src/server/db/seed-data/flow";
 import focusTrack from "../src/server/db/seed-data/focus";
 import masteryTrack from "../src/server/db/seed-data/mastery";
@@ -84,11 +86,53 @@ const slugify = (s: string) =>
 const SUMMARIES_PATH = join(process.cwd(), "src/server/db/seed-data/summaries.json"); // npm scripts run from the repo root
 const loadSummaries = (): SummaryFixture =>
   existsSync(SUMMARIES_PATH) ? (JSON.parse(readFileSync(SUMMARIES_PATH, "utf8")) as SummaryFixture) : {};
+/** English translations of those summaries (same keys), applied with the pt entry. */
+const SUMMARIES_EN_PATH = join(process.cwd(), "src/server/db/seed-data/summaries.en.json");
+const loadSummariesEn = (): Record<string, { summary: string }> =>
+  existsSync(SUMMARIES_EN_PATH) ? (JSON.parse(readFileSync(SUMMARIES_EN_PATH, "utf8")) as Record<string, { summary: string }>) : {};
 
 // tsx CJS interop may double-wrap default exports.
 const unwrap = (m: SeedTrack | { default: SeedTrack }): SeedTrack => ("courses" in m ? m : m.default);
 const loadTracks = (): SeedTrack[] =>
   [flowTrack, focusTrack, masteryTrack].map(unwrap).sort((a, b) => a.position - b.position);
+
+/** English version of a course, checked to mirror the pt structure lesson by lesson. */
+function englishFor(c: SeedCourse): SeedCourseEn | null {
+  const en = enCourses.find((x) => x.slug === c.slug);
+  if (!en) return null;
+  const shape = (mods: { lessons: unknown[] }[]) => mods.map((m) => m.lessons.length).join(",");
+  if (shape(en.modules) !== shape(c.modules)) {
+    throw new Error(`English overlay of ${c.slug} does not match the pt modules/lessons (${shape(en.modules)} vs ${shape(c.modules)})`);
+  }
+  return en;
+}
+
+/**
+ * IDs change on every seed, so cached dashboard metrics and tutor answers are
+ * stale: drop them (best effort; the app works without Redis entries).
+ */
+async function clearDerivedCaches() {
+  const url = process.env.REDIS_URL;
+  if (!url) return;
+  const redis = new Redis(url, { lazyConnect: true, maxRetriesPerRequest: 1 });
+  try {
+    await redis.connect();
+    let removed = 0;
+    for (const match of ["dashboard:*", "tutor:answer:*"]) {
+      let cursor = "0";
+      do {
+        const [next, keys] = await redis.scan(cursor, "MATCH", match, "COUNT", 500);
+        cursor = next;
+        if (keys.length) removed += await redis.unlink(...keys);
+      } while (cursor !== "0");
+    }
+    console.log(`  redis:        ${removed} cached entries cleared`);
+  } catch (err) {
+    console.warn("  redis:        cache not cleared:", (err as Error).message);
+  } finally {
+    redis.disconnect();
+  }
+}
 
 async function insertBatched<T extends Record<string, unknown>>(
   db: ReturnType<typeof drizzle>,
@@ -166,14 +210,28 @@ async function main() {
     const courseInfos: CourseInfo[] = [];
     let lessonCount = 0;
     const summaries = loadSummaries();
+    const summariesEn = loadSummariesEn();
     let summariesApplied = 0;
+    let translatedCourses = 0;
     for (const t of seedTracks) {
+      const tEn = enTracks.find((x) => x.slug === t.slug);
       const [track] = await db
         .insert(schema.tracks)
-        .values({ slug: t.slug, name: t.name, tagline: t.tagline, description: t.description, position: t.position, color: t.slug })
+        .values({
+          slug: t.slug,
+          name: t.name,
+          tagline: t.tagline,
+          description: t.description,
+          taglineEn: tEn?.tagline ?? null,
+          descriptionEn: tEn?.description ?? null,
+          position: t.position,
+          color: t.slug,
+        })
         .returning({ id: schema.tracks.id });
 
       for (const [ci, c] of t.courses.entries()) {
+        const en = englishFor(c);
+        if (en) translatedCourses++;
         const createdAt = new Date(now - (110 - ci) * DAY);
         const [course] = await db
           .insert(schema.courses)
@@ -186,6 +244,10 @@ async function main() {
             descriptionMd: c.descriptionMd,
             level: c.level,
             starterQuestions: c.starterQuestions,
+            titleEn: en?.title ?? null,
+            summaryEn: en?.summary ?? null,
+            descriptionMdEn: en?.descriptionMd ?? null,
+            starterQuestionsEn: en?.starterQuestions ?? null,
             status: "published",
             createdBy: admin.id,
             createdAt,
@@ -197,18 +259,25 @@ async function main() {
         for (const [mi, m] of c.modules.entries()) {
           const [mod] = await db
             .insert(schema.modules)
-            .values({ courseId: course.id, title: m.title, position: mi + 1 })
+            .values({ courseId: course.id, title: m.title, titleEn: en?.modules[mi].title ?? null, position: mi + 1 })
             .returning({ id: schema.modules.id });
           if (m.lessons.length === 0) continue;
           const rows = await db
             .insert(schema.lessons)
             .values(
               m.lessons.map((l, li) => {
-                const fx = summaries[summaryFixtureKey(c.slug, mi + 1, li + 1)];
+                const key = summaryFixtureKey(c.slug, mi + 1, li + 1);
+                const fx = summaries[key];
                 const hash = lessonSourceHash(l.title, l.contentMd);
                 const ai =
                   fx && fx.hash === hash
-                    ? { aiSummary: fx.summary, aiSummarySourceHash: hash, aiSummaryModel: fx.model, aiSummaryAt: new Date(fx.generatedAt) }
+                    ? {
+                        aiSummary: fx.summary,
+                        aiSummaryEn: summariesEn[key]?.summary ?? null,
+                        aiSummarySourceHash: hash,
+                        aiSummaryModel: fx.model,
+                        aiSummaryAt: new Date(fx.generatedAt),
+                      }
                     : {};
                 if (fx && fx.hash === hash) summariesApplied++;
                 return {
@@ -218,6 +287,8 @@ async function main() {
                   title: l.title,
                   type: l.type,
                   contentMd: l.contentMd,
+                  titleEn: en?.modules[mi].lessons[li].title ?? null,
+                  contentMdEn: en?.modules[mi].lessons[li].contentMd ?? null,
                   videoUrl: l.videoUrl,
                   durationMin: l.durationMin,
                   ...ai,
@@ -323,10 +394,12 @@ async function main() {
     console.log("✔ seed complete");
     console.log(`  users:        ${users.length} (1 admin: ${admin.email}, ${students.length} students)`);
     console.log(`  tracks:       ${seedTracks.length}, courses: ${courseInfos.length}, lessons: ${lessonCount}`);
+    console.log(`  english:      ${translatedCourses}/${courseInfos.length} courses translated`);
     console.log(`  ai summaries: ${summariesApplied}/${lessonCount} loaded from fixture${summariesApplied < lessonCount ? " (run npm run ai:summaries for the rest)" : ""}`);
     console.log(`  enrollments:  ${enrollments.length} (${completed} completed)`);
     console.log(`  progress:     ${progress.length} rows (${progress.filter((p) => p.status === "completed").length} completed)`);
     console.log(`  certificates: ${certificates.length}`);
+    await clearDerivedCaches();
     const top = [...stuck.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
     if (top.length) {
       console.log("  most abandoned lessons (students stuck, inactive > 14d):");

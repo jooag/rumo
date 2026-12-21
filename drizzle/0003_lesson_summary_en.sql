@@ -1,0 +1,1 @@
+ALTER TABLE "lessons" ADD COLUMN "ai_summary_en" text;

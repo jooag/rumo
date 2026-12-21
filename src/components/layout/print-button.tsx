@@ -3,10 +3,12 @@
 import { Printer } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 
 /** Opens the browser print dialog for the current page (the certificate document). */
 export function PrintButton({ className }: { className?: string }) {
+  const t = useT();
   return (
     <Button
       size="lg"
@@ -14,7 +16,7 @@ export function PrintButton({ className }: { className?: string }) {
       onClick={() => window.print()}
     >
       <Printer aria-hidden="true" />
-      Imprimir
+      {t("Imprimir")}
     </Button>
   );
 }

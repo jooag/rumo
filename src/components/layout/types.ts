@@ -2,6 +2,8 @@ export type ShellUser = {
   name: string;
   email: string;
   role: "admin" | "student";
+  /** One-click demo visitor: shows the guest notice. */
+  isGuest?: boolean;
 };
 
 export function initials(name: string): string {

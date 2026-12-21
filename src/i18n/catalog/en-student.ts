@@ -1,0 +1,103 @@
+/** Student area: home, tracks, catalog list, profile, loading states. */
+const en: Record<string, string> = {
+  // Home (/inicio)
+  "{n} curso matriculado": "{n} enrolled course",
+  "{n} cursos matriculados": "{n} enrolled courses",
+  "Olá,": "Hi,",
+  "Que bom te ver por aqui. Pequenos passos todo dia levam longe.": "Good to see you. Small steps every day go a long way.",
+  "Suas trilhas": "Your tracks",
+  "Módulo {module} · Aula {n} de {total}": "Module {module} · Lesson {n} of {total}",
+  "Continue de onde parou": "Pick up where you left off",
+  "Progresso em {course}": "Progress in {course}",
+  "Continuar aula": "Continue lesson",
+  "Comece por aqui": "Start here",
+  "Tudo em dia por aqui!": "You're all caught up!",
+  "Dê o primeiro passo na sua jornada": "Take the first step on your journey",
+  "Você concluiu tudo o que estava em andamento. Explore o catálogo para escolher o próximo curso.":
+    "You've finished everything in progress. Browse the catalog to pick your next course.",
+  "Escolha uma das três trilhas — Flow, Focus ou Mastery — e matricule-se no primeiro curso. É gratuito.":
+    "Pick one of the three tracks — Flow, Focus or Mastery — and enroll in the first course. It's free.",
+  "Explorar cursos": "Explore courses",
+  "Aulas concluídas": "Lessons completed",
+  "Horas de estudo": "Hours studied",
+  "Dias seguidos": "Day streak",
+  "Seus números": "Your numbers",
+  "Últimos 7 dias": "Last 7 days",
+  "Atividade nos últimos 7 dias": "Activity in the last 7 days",
+  "com atividade": "active",
+  "sem atividade": "no activity",
+  "de {total} curso": "of {total} course",
+  "de {total} cursos": "of {total} courses",
+  "Carregando seu progresso…": "Loading your progress…",
+
+  // Tracks (/trilhas, /trilhas/[slug])
+  Jornadas: "Journeys",
+  "Três trilhas,": "Three tracks,",
+  "uma jornada": "one journey",
+  "Comece no Flow, aprofunde no Focus e chegue ao Mastery. Cada trilha tem cursos em sequência — siga a ordem ou pule para o que você precisa.":
+    "Start with Flow, go deeper in Focus and reach Mastery. Each track has courses in sequence — follow the order or jump to what you need.",
+  "Nenhuma trilha disponível": "No tracks available",
+  "As trilhas aparecerão aqui assim que forem publicadas.": "Tracks will show up here once they're published.",
+  "Trilha {n} de {total}": "Track {n} of {total}",
+  "{n} curso em sequência": "{n} course in sequence",
+  "{n} cursos em sequência": "{n} courses in sequence",
+  "Em breve, novos cursos nesta trilha.": "New courses coming soon to this track.",
+  "Ver jornada completa": "See the full journey",
+  "Carregando trilhas…": "Loading tracks…",
+  "Trilha de navegação": "Breadcrumb",
+  "Todas as trilhas": "All tracks",
+  "Seu progresso": "Your progress",
+  "{done} de {total} cursos concluídos": "{done} of {total} courses completed",
+  "O percurso": "The path",
+  "Os cursos foram pensados nesta ordem — cada um prepara o próximo.":
+    "The courses were designed in this order — each one prepares you for the next.",
+  "Cursos em breve": "Courses coming soon",
+  "Esta trilha ainda não tem cursos publicados.": "This track has no published courses yet.",
+  "Outras trilhas": "Other tracks",
+
+  // Catalog list (/cursos)
+  Catálogo: "Catalog",
+  "Explore todos os cursos das trilhas Flow, Focus e Mastery. Filtre por trilha, nível ou busque por um assunto.":
+    "Explore every course in the Flow, Focus and Mastery tracks. Filter by track or level, or search for a topic.",
+  "Carregando cursos…": "Loading courses…",
+  "Nenhum curso encontrado": "No courses found",
+  "Não encontramos cursos para": "We couldn't find any courses for",
+  "Tente outro termo ou remova os filtros.": "Try another term or clear the filters.",
+  "Nenhum curso corresponde aos filtros selecionados.": "No courses match the selected filters.",
+  "Ver todos os cursos": "See all courses",
+  "{n} curso encontrado": "{n} course found",
+  "{n} cursos encontrados": "{n} courses found",
+  "{n} curso disponível": "{n} course available",
+  "{n} cursos disponíveis": "{n} courses available",
+
+  // Profile (/perfil)
+  "Sua conta": "Your account",
+  "Seus dados de acesso, preferências e atalhos de estudo.": "Your sign-in details, preferences and study shortcuts.",
+  "Conta de administrador": "Administrator account",
+  "Conta de aluno": "Student account",
+  "Cursos concluídos": "Courses completed",
+  "Cursos ativos": "Active courses",
+  Atalhos: "Shortcuts",
+  "Continuar estudando": "Keep studying",
+  "Explore o catálogo": "Explore the catalog",
+  "Catálogo de cursos": "Course catalog",
+  "Buscar, filtrar e matricular-se": "Search, filter and enroll",
+  "Meus certificados": "My certificates",
+  "{n} conquistado": "{n} earned",
+  "{n} conquistados": "{n} earned",
+  "Nenhum curso concluído ainda — continue estudando e sua conquista aparece aqui.":
+    "No completed courses yet — keep studying and your achievement will show up here.",
+  Preferências: "Preferences",
+  Aparência: "Appearance",
+  "Escolha entre tema claro, escuro ou acompanhar o sistema.": "Choose a light or dark theme, or follow your system.",
+  "Idioma da interface e do conteúdo dos cursos.": "Language of the interface and course content.",
+  Sessão: "Session",
+  "Encerra a sessão neste dispositivo; o login é necessário para voltar.":
+    "Signs you out on this device; you'll need to sign in again to come back.",
+  "Sair da conta": "Sign out",
+  "Não foi possível sair. Tente novamente.": "Couldn't sign out. Please try again.",
+  "Carregando perfil…": "Loading profile…",
+  "Carregando certificados…": "Loading certificates…",
+};
+
+export default en;

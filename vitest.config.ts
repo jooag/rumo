@@ -14,6 +14,8 @@ export default defineConfig({
       "@": fileURLToPath(new URL("./src", import.meta.url)),
       // "server-only" throws outside the react-server condition; tests run server code directly.
       "server-only": fileURLToPath(new URL("./node_modules/server-only/empty.js", import.meta.url)),
+      // Compiler-provided module; see tests/stubs/root-params.ts.
+      "next/root-params": fileURLToPath(new URL("./tests/stubs/root-params.ts", import.meta.url)),
     },
   },
   test: {

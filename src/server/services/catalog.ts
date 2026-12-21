@@ -14,6 +14,8 @@ import {
   type LessonType,
   type ProgressStatus,
 } from "@/server/db/schema";
+import type { Locale } from "@/i18n/config";
+import { contentLocale, localized, pick } from "@/server/i18n/content";
 
 /**
  * Student-facing catalog: tracks, published courses, syllabus and the
@@ -165,13 +167,14 @@ const NOT_ENROLLED: Omit<CourseProgress, "percent"> = {
 };
 
 /** Loads published course rows (with track) and decorates them with stats + user progress. */
-async function loadCourseCards(userId: string, where: SQL | undefined): Promise<CourseCard[]> {
+async function loadCourseCards(userId: string, where: SQL | undefined, locale?: Locale): Promise<CourseCard[]> {
+  const loc = locale ?? (await contentLocale());
   const rows = await db
     .select({
       id: courses.id,
       slug: courses.slug,
-      title: courses.title,
-      summary: courses.summary,
+      title: localized<string>(loc, courses.title, courses.titleEn),
+      summary: localized<string>(loc, courses.summary, courses.summaryEn),
       level: courses.level,
       coverUrl: courses.coverUrl,
       positionInTrack: courses.positionInTrack,
@@ -206,15 +209,15 @@ async function loadCourseCards(userId: string, where: SQL | undefined): Promise<
 }
 
 // ─── Tracks ─────────────────────────────────────────────────────────────────
-function summarizeTrack(t: typeof tracks.$inferSelect, cards: CourseCard[]): TrackSummary {
+function summarizeTrack(t: typeof tracks.$inferSelect, cards: CourseCard[], locale: Locale): TrackSummary {
   const total = cards.reduce((a, c) => a + c.lessonCount, 0);
   const done = cards.reduce((a, c) => a + Math.min(c.progress.lessonsCompleted, c.lessonCount), 0);
   return {
     id: t.id,
     slug: t.slug,
     name: t.name,
-    tagline: t.tagline,
-    description: t.description,
+    tagline: pick(locale, t.tagline, t.taglineEn),
+    description: pick(locale, t.description, t.descriptionEn),
     position: t.position,
     courses: cards,
     percent: percentOf(done, total),
@@ -223,32 +226,44 @@ function summarizeTrack(t: typeof tracks.$inferSelect, cards: CourseCard[]): Tra
 }
 
 /** All tracks, ordered, each with its ordered published courses and the user's progress. */
-export async function listTracks(userId: string): Promise<TrackSummary[]> {
+export async function listTracks(userId: string, locale?: Locale): Promise<TrackSummary[]> {
+  const loc = locale ?? (await contentLocale());
   const [trackRows, cards] = await Promise.all([
     db.select().from(tracks).orderBy(asc(tracks.position)),
-    loadCourseCards(userId, undefined),
+    loadCourseCards(userId, undefined, loc),
   ]);
-  return trackRows.map((t) => summarizeTrack(t, cards.filter((c) => c.track.slug === t.slug)));
+  return trackRows.map((t) => summarizeTrack(t, cards.filter((c) => c.track.slug === t.slug), loc));
 }
 
-export async function getTrackBySlug(userId: string, slug: string): Promise<TrackSummary | null> {
+export async function getTrackBySlug(userId: string, slug: string, locale?: Locale): Promise<TrackSummary | null> {
+  const loc = locale ?? (await contentLocale());
   const [t] = await db.select().from(tracks).where(eq(tracks.slug, slug)).limit(1);
   if (!t) return null;
-  const cards = await loadCourseCards(userId, eq(courses.trackId, t.id));
-  return summarizeTrack(t, cards);
+  const cards = await loadCourseCards(userId, eq(courses.trackId, t.id), loc);
+  return summarizeTrack(t, cards, loc);
 }
 
 // ─── Courses ────────────────────────────────────────────────────────────────
-/** Published courses matching the filters (q matches title or summary, case-insensitive). */
-export async function listCourses(userId: string, filters: CourseFilters): Promise<CourseCard[]> {
+/**
+ * Published courses matching the filters (q matches title or summary in
+ * either language, case-insensitive).
+ */
+export async function listCourses(userId: string, filters: CourseFilters, locale?: Locale): Promise<CourseCard[]> {
   const conds: SQL[] = [];
   if (filters.q) {
     const pattern = `%${escapeLike(filters.q)}%`;
-    conds.push(or(ilike(courses.title, pattern), ilike(courses.summary, pattern))!);
+    conds.push(
+      or(
+        ilike(courses.title, pattern),
+        ilike(courses.summary, pattern),
+        ilike(courses.titleEn, pattern),
+        ilike(courses.summaryEn, pattern),
+      )!,
+    );
   }
   if (filters.track) conds.push(eq(tracks.slug, filters.track));
   if (filters.level) conds.push(eq(courses.level, filters.level));
-  return loadCourseCards(userId, conds.length ? and(...conds) : undefined);
+  return loadCourseCards(userId, conds.length ? and(...conds) : undefined, locale);
 }
 
 export type SyllabusLesson = {
@@ -291,10 +306,15 @@ export type CourseDetail = {
 };
 
 /** Modules → lessons for a course with the user's per-lesson status. */
-export async function loadSyllabus(userId: string, courseId: string) {
+export async function loadSyllabus(userId: string, courseId: string, locale?: Locale) {
+  const loc = locale ?? (await contentLocale());
   const [mods, ls, prog] = await Promise.all([
     db
-      .select({ id: modules.id, title: modules.title, position: modules.position })
+      .select({
+        id: modules.id,
+        title: localized<string>(loc, modules.title, modules.titleEn),
+        position: modules.position,
+      })
       .from(modules)
       .where(eq(modules.courseId, courseId))
       .orderBy(asc(modules.position)),
@@ -302,11 +322,11 @@ export async function loadSyllabus(userId: string, courseId: string) {
       .select({
         id: lessons.id,
         moduleId: lessons.moduleId,
-        title: lessons.title,
+        title: localized<string>(loc, lessons.title, lessons.titleEn),
         type: lessons.type,
         durationMin: lessons.durationMin,
         position: lessons.position,
-        aiSummary: lessons.aiSummary,
+        aiSummary: localized<string | null>(loc, lessons.aiSummary, lessons.aiSummaryEn),
       })
       .from(lessons)
       .where(eq(lessons.courseId, courseId))
@@ -362,10 +382,17 @@ export async function loadSyllabus(userId: string, courseId: string) {
 export async function getCourseDetail(
   userId: string,
   slug: string,
-  opts: { includeDrafts?: boolean } = {},
+  opts: { includeDrafts?: boolean; locale?: Locale } = {},
 ): Promise<CourseDetail | null> {
+  const loc = opts.locale ?? (await contentLocale());
   const [row] = await db
-    .select({ course: courses, trackSlug: tracks.slug, trackName: tracks.name, trackTagline: tracks.tagline })
+    .select({
+      course: courses,
+      trackSlug: tracks.slug,
+      trackName: tracks.name,
+      trackTagline: tracks.tagline,
+      trackTaglineEn: tracks.taglineEn,
+    })
     .from(courses)
     .innerJoin(tracks, eq(tracks.id, courses.trackId))
     .where(and(eq(courses.slug, slug), opts.includeDrafts ? undefined : eq(courses.status, "published")))
@@ -374,7 +401,7 @@ export async function getCourseDetail(
   const c = row.course;
 
   const [{ modules: syllabus, flat, resumeLessonId }, progressMap] = await Promise.all([
-    loadSyllabus(userId, c.id),
+    loadSyllabus(userId, c.id, loc),
     userCourseProgress(userId, [c.id]),
   ]);
   const p = progressMap.get(c.id) ?? NOT_ENROLLED;
@@ -383,15 +410,15 @@ export async function getCourseDetail(
   return {
     id: c.id,
     slug: c.slug,
-    title: c.title,
-    summary: c.summary,
-    descriptionMd: c.descriptionMd,
+    title: pick(loc, c.title, c.titleEn),
+    summary: pick(loc, c.summary, c.summaryEn),
+    descriptionMd: pick(loc, c.descriptionMd, c.descriptionMdEn),
     level: c.level,
     coverUrl: c.coverUrl,
     status: c.status,
-    starterQuestions: c.starterQuestions,
+    starterQuestions: pick(loc, c.starterQuestions, c.starterQuestionsEn?.length ? c.starterQuestionsEn : null),
     positionInTrack: c.positionInTrack,
-    track: { slug: row.trackSlug, name: row.trackName, tagline: row.trackTagline },
+    track: { slug: row.trackSlug, name: row.trackName, tagline: pick(loc, row.trackTagline, row.trackTaglineEn) },
     lessonCount: flat.length,
     durationMin: flat.reduce((a, l) => a + l.durationMin, 0),
     modules: syllabus,
@@ -401,10 +428,11 @@ export async function getCourseDetail(
 }
 
 /** Published courses the user is enrolled in (catalog order). */
-export async function listEnrolledCourses(userId: string): Promise<CourseCard[]> {
+export async function listEnrolledCourses(userId: string, locale?: Locale): Promise<CourseCard[]> {
   return loadCourseCards(
     userId,
     sql`exists (select 1 from ${enrollments} e where e.course_id = ${courses.id} and e.user_id = ${userId})`,
+    locale,
   );
 }
 
@@ -413,12 +441,15 @@ export async function listEnrolledCourses(userId: string): Promise<CourseCard[]>
  * the student's enrolled (published) courses, most recently enrolled first,
  * at most `limit`. Empty when the student has no enrollment.
  */
-export async function getGlobalTutorStarters(userId: string, limit = 3): Promise<string[]> {
+export async function getGlobalTutorStarters(userId: string, limit = 3, locale?: Locale): Promise<string[]> {
+  const loc = locale ?? (await contentLocale());
   const rows = await db
-    .select({ questions: courses.starterQuestions })
+    .select({ questions: courses.starterQuestions, questionsEn: courses.starterQuestionsEn })
     .from(enrollments)
     .innerJoin(courses, eq(courses.id, enrollments.courseId))
     .where(and(eq(enrollments.userId, userId), eq(courses.status, "published")))
     .orderBy(sql`${enrollments.enrolledAt} desc`);
-  return rows.flatMap((r) => r.questions.slice(0, 1)).slice(0, limit);
+  return rows
+    .flatMap((r) => pick(loc, r.questions, r.questionsEn?.length ? r.questionsEn : null).slice(0, 1))
+    .slice(0, limit);
 }

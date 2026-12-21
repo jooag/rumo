@@ -1,4 +1,8 @@
-/** Tiny client for /api/v1/admin/*: JSON in/out, throws ApiError with the server's pt-BR message. */
+/**
+ * Tiny client for /api/v1/admin/*: JSON in/out, throws ApiError with the server's pt-BR message.
+ * The message is the gettext source text: components display it as `t(err.message)`
+ * (English entries live in src/i18n/catalog/en-server.ts).
+ */
 export class ApiError extends Error {
   constructor(
     readonly status: number,

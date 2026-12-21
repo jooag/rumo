@@ -31,12 +31,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { useLocale, useT } from "@/i18n/client";
 import { LEVEL_LABELS } from "@/lib/admin-schemas";
 import { cn } from "@/lib/utils";
 
 import { adminApi } from "./api";
 import { ConfirmDialog } from "./confirm-dialog";
-import { formatDuration, formatRelative, plural } from "./format";
+import { formatDuration, formatRelative } from "./format";
 import { NewCourseDialog } from "./new-course-dialog";
 import { StatusBadge } from "./status-badge";
 
@@ -85,6 +86,8 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
 }
 
 export function CourseList({ courses }: { courses: CourseListItem[] }) {
+  const t = useT();
+  const locale = useLocale();
   const router = useRouter();
   const [, startTransition] = useTransition();
   const [q, setQ] = useState("");
@@ -119,13 +122,13 @@ export function CourseList({ courses }: { courses: CourseListItem[] }) {
     const next = c.status === "published" ? "draft" : "published";
     try {
       await adminApi(`/courses/${c.id}`, { method: "PATCH", body: { status: next } });
-      toast.success(next === "published" ? "Curso publicado" : "Curso despublicado", {
+      toast.success(next === "published" ? t("Curso publicado") : t("Curso despublicado"), {
         description:
-          next === "published" ? "Já aparece no catálogo dos alunos." : "Saiu do catálogo; matrículas são mantidas.",
+          next === "published" ? t("Já aparece no catálogo dos alunos.") : t("Saiu do catálogo; matrículas são mantidas."),
       });
       refresh();
     } catch (err) {
-      toast.error((err as Error).message);
+      toast.error(t((err as Error).message));
     } finally {
       setBusyId(null);
     }
@@ -134,10 +137,10 @@ export function CourseList({ courses }: { courses: CourseListItem[] }) {
   async function remove(c: CourseListItem) {
     try {
       await adminApi(`/courses/${c.id}?confirm=${encodeURIComponent(c.slug)}`, { method: "DELETE" });
-      toast.success("Curso excluído");
+      toast.success(t("Curso excluído"));
       refresh();
     } catch (err) {
-      toast.error((err as Error).message);
+      toast.error(t((err as Error).message));
       throw err;
     }
   }
@@ -145,21 +148,21 @@ export function CourseList({ courses }: { courses: CourseListItem[] }) {
   const actions = (c: CourseListItem) => (
     <DropdownMenu>
       <DropdownMenuTrigger
-        render={<Button variant="ghost" size="icon-sm" aria-label={`Ações para ${c.title}`} disabled={busyId === c.id} />}
+        render={<Button variant="ghost" size="icon-sm" aria-label={t("Ações para {title}", { title: c.title })} disabled={busyId === c.id} />}
       >
         <MoreHorizontal aria-hidden="true" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-48">
         <DropdownMenuItem render={<Link href={`/admin/cursos/${c.id}`} />}>
-          <PencilLine aria-hidden="true" /> Editar
+          <PencilLine aria-hidden="true" /> {t("Editar")}
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => togglePublish(c)}>
           {c.status === "published" ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
-          {c.status === "published" ? "Despublicar" : "Publicar"}
+          {c.status === "published" ? t("Despublicar") : t("Publicar")}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onClick={() => setToDelete(c)}>
-          <Trash2 aria-hidden="true" /> Excluir
+          <Trash2 aria-hidden="true" /> {t("Excluir")}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -174,33 +177,33 @@ export function CourseList({ courses }: { courses: CourseListItem[] }) {
             type="search"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Buscar curso…"
-            aria-label="Buscar curso"
+            placeholder={t("Buscar curso…")}
+            aria-label={t("Buscar curso")}
             className="h-10 rounded-xl bg-card pl-9 shadow-soft"
           />
         </div>
         <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0 sm:pb-0">
-          <div role="group" aria-label="Filtrar por trilha" className="flex gap-2">
+          <div role="group" aria-label={t("Filtrar por trilha")} className="flex gap-2">
             <Chip active={track === "all"} onClick={() => setTrack("all")}>
-              Todas as trilhas
+              {t("Todas as trilhas")}
             </Chip>
-            {TRACK_ORDER.map((t) => (
-              <Chip key={t} active={track === t} onClick={() => setTrack(t)}>
-                <span aria-hidden="true" className={cn("size-2 rounded-full", TRACK_DOT[t])} />
-                {getTrack(t).name}
+            {TRACK_ORDER.map((slug) => (
+              <Chip key={slug} active={track === slug} onClick={() => setTrack(slug)}>
+                <span aria-hidden="true" className={cn("size-2 rounded-full", TRACK_DOT[slug])} />
+                {getTrack(slug).name}
               </Chip>
             ))}
           </div>
           <span aria-hidden="true" className="mx-1 hidden w-px self-stretch bg-border sm:block" />
-          <div role="group" aria-label="Filtrar por status" className="flex gap-2">
+          <div role="group" aria-label={t("Filtrar por status")} className="flex gap-2">
             <Chip active={status === "all"} onClick={() => setStatus("all")}>
-              Todos · {counts.all}
+              {t("Todos")} · {counts.all}
             </Chip>
             <Chip active={status === "published"} onClick={() => setStatus("published")}>
-              Publicados · {counts.published}
+              {t("Publicados")} · {counts.published}
             </Chip>
             <Chip active={status === "draft"} onClick={() => setStatus("draft")}>
-              Rascunhos · {counts.draft}
+              {t("Rascunhos")} · {counts.draft}
             </Chip>
           </div>
         </div>
@@ -209,15 +212,15 @@ export function CourseList({ courses }: { courses: CourseListItem[] }) {
       {courses.length === 0 ? (
         <EmptyState
           icon={BookOpen}
-          title="Nenhum curso ainda"
-          description="Crie o primeiro curso, monte os módulos e publique quando estiver pronto."
+          title={t("Nenhum curso ainda")}
+          description={t("Crie o primeiro curso, monte os módulos e publique quando estiver pronto.")}
           action={<NewCourseDialog />}
         />
       ) : filtered.length === 0 ? (
         <EmptyState
           icon={SearchX}
-          title="Nenhum curso encontrado"
-          description="Ajuste a busca ou os filtros para ver outros cursos."
+          title={t("Nenhum curso encontrado")}
+          description={t("Ajuste a busca ou os filtros para ver outros cursos.")}
           action={
             <Button
               variant="outline"
@@ -227,7 +230,7 @@ export function CourseList({ courses }: { courses: CourseListItem[] }) {
                 setStatus("all");
               }}
             >
-              Limpar filtros
+              {t("Limpar filtros")}
             </Button>
           }
         />
@@ -255,21 +258,21 @@ export function CourseList({ courses }: { courses: CourseListItem[] }) {
                 >
                   {c.title}
                 </Link>
-                <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{c.summary || "Sem resumo."}</p>
+                <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{c.summary || t("Sem resumo.")}</p>
                 <dl className="mt-4 grid grid-cols-3 gap-2 border-t pt-3 text-xs text-muted-foreground">
                   <div className="flex items-center gap-1.5">
                     <Layers className="size-3.5" aria-hidden="true" />
-                    <dt className="sr-only">Aulas</dt>
-                    <dd>{plural(c.lessons, "aula", "aulas")}</dd>
+                    <dt className="sr-only">{t("Aulas")}</dt>
+                    <dd>{c.lessons === 1 ? t("{n} aula", { n: c.lessons }) : t("{n} aulas", { n: c.lessons })}</dd>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <Users className="size-3.5" aria-hidden="true" />
-                    <dt className="sr-only">Matrículas</dt>
+                    <dt className="sr-only">{t("Matrículas")}</dt>
                     <dd>{c.enrollments}</dd>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <Clock3 className="size-3.5" aria-hidden="true" />
-                    <dt className="sr-only">Duração</dt>
+                    <dt className="sr-only">{t("Duração")}</dt>
                     <dd>{formatDuration(c.durationMin)}</dd>
                   </div>
                 </dl>
@@ -280,17 +283,17 @@ export function CourseList({ courses }: { courses: CourseListItem[] }) {
           {/* Desktop: table */}
           <div className="hidden overflow-hidden rounded-2xl border bg-card shadow-soft lg:block">
             <table className="w-full text-sm">
-              <caption className="sr-only">Cursos</caption>
+              <caption className="sr-only">{t("Cursos")}</caption>
               <thead className="border-b bg-muted/40 text-xs text-muted-foreground">
                 <tr>
-                  <th scope="col" className="px-5 py-3 text-left font-medium">Curso</th>
-                  <th scope="col" className="px-3 py-3 text-left font-medium">Trilha</th>
-                  <th scope="col" className="px-3 py-3 text-left font-medium">Status</th>
-                  <th scope="col" className="px-3 py-3 text-right font-medium">Aulas</th>
-                  <th scope="col" className="px-3 py-3 text-right font-medium">Matrículas</th>
-                  <th scope="col" className="px-3 py-3 text-right font-medium">Conclusão</th>
-                  <th scope="col" className="px-3 py-3 text-left font-medium">Atualizado</th>
-                  <th scope="col" className="w-12 px-3 py-3"><span className="sr-only">Ações</span></th>
+                  <th scope="col" className="px-5 py-3 text-left font-medium">{t("Curso")}</th>
+                  <th scope="col" className="px-3 py-3 text-left font-medium">{t("Trilha")}</th>
+                  <th scope="col" className="px-3 py-3 text-left font-medium">{t("Status")}</th>
+                  <th scope="col" className="px-3 py-3 text-right font-medium">{t("Aulas")}</th>
+                  <th scope="col" className="px-3 py-3 text-right font-medium">{t("Matrículas")}</th>
+                  <th scope="col" className="px-3 py-3 text-right font-medium">{t("Conclusão")}</th>
+                  <th scope="col" className="px-3 py-3 text-left font-medium">{t("Atualizado")}</th>
+                  <th scope="col" className="w-12 px-3 py-3"><span className="sr-only">{t("Ações")}</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y">
@@ -309,7 +312,8 @@ export function CourseList({ courses }: { courses: CourseListItem[] }) {
                               {c.title}
                             </Link>
                             <p className="truncate text-xs text-muted-foreground">
-                              {LEVEL_LABELS[c.level]} · {plural(c.modules, "módulo", "módulos")} ·{" "}
+                              {t(LEVEL_LABELS[c.level])} ·{" "}
+                              {c.modules === 1 ? t("{n} módulo", { n: c.modules }) : t("{n} módulos", { n: c.modules })} ·{" "}
                               {formatDuration(c.durationMin)}
                             </p>
                           </div>
@@ -336,7 +340,7 @@ export function CourseList({ courses }: { courses: CourseListItem[] }) {
                         )}
                       </td>
                       <td className="px-3 py-3.5 text-xs whitespace-nowrap text-muted-foreground">
-                        {formatRelative(c.updatedAt)}
+                        {formatRelative(c.updatedAt, locale)}
                       </td>
                       <td className="px-3 py-3.5 text-right">{actions(c)}</td>
                     </tr>
@@ -346,7 +350,9 @@ export function CourseList({ courses }: { courses: CourseListItem[] }) {
             </table>
           </div>
           <p className="text-xs text-muted-foreground" aria-live="polite">
-            Mostrando {filtered.length} de {plural(courses.length, "curso", "cursos")}.
+            {courses.length === 1
+              ? t("Mostrando {n} de {total} curso.", { n: filtered.length, total: courses.length })
+              : t("Mostrando {n} de {total} cursos.", { n: filtered.length, total: courses.length })}
           </p>
         </>
       )}
@@ -354,18 +360,19 @@ export function CourseList({ courses }: { courses: CourseListItem[] }) {
       <ConfirmDialog
         open={toDelete !== null}
         onOpenChange={(o) => !o && setToDelete(null)}
-        title="Excluir curso?"
+        title={t("Excluir curso?")}
         description={
           toDelete && (
             <p>
-              <strong className="text-foreground">{toDelete.title}</strong> será excluído com todos os módulos, aulas,{" "}
-              {plural(toDelete.enrollments, "matrícula", "matrículas")} e o progresso dos alunos. Essa ação não pode ser
-              desfeita.
+              <strong className="text-foreground">{toDelete.title}</strong>{" "}
+              {toDelete.enrollments === 1
+                ? t("será excluído com todos os módulos, aulas, {n} matrícula e o progresso dos alunos. Essa ação não pode ser desfeita.", { n: toDelete.enrollments })
+                : t("será excluído com todos os módulos, aulas, {n} matrículas e o progresso dos alunos. Essa ação não pode ser desfeita.", { n: toDelete.enrollments })}
             </p>
           )
         }
         confirmText={toDelete?.slug}
-        confirmLabel="Excluir curso"
+        confirmLabel={t("Excluir curso")}
         onConfirm={() => remove(toDelete!)}
       />
     </div>

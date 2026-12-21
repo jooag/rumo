@@ -3,6 +3,7 @@
 import { LogOut } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 
 import { useSignOut } from "./use-sign-out";
@@ -10,6 +11,7 @@ import { useSignOut } from "./use-sign-out";
 /** Destructive-styled sign out; server-side session invalidation happens in useSignOut. */
 export function SignOutButton({ className }: { className?: string }) {
   const { signOut, pending } = useSignOut();
+  const t = useT();
   return (
     <Button
       variant="destructive"
@@ -19,7 +21,7 @@ export function SignOutButton({ className }: { className?: string }) {
       disabled={pending}
     >
       <LogOut aria-hidden="true" />
-      {pending ? "Saindo…" : "Sair da conta"}
+      {pending ? t("Saindo…") : t("Sair da conta")}
     </Button>
   );
 }

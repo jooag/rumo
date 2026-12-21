@@ -1,6 +1,8 @@
 import { ArrowRight, BookOpen, Check, Clock3, PlayCircle } from "lucide-react";
 import Link from "next/link";
 
+import { getLocale, getT } from "@/i18n/server";
+import type { T } from "@/i18n/translate";
 import { cn } from "@/lib/utils";
 
 import type { CourseCardData } from "./course-card";
@@ -16,7 +18,9 @@ function stateOf(c: CourseCardData): State {
   return "todo";
 }
 
-const STATE_LABEL: Record<State, string> = { done: "Concluído", active: "Em andamento", todo: "Não iniciado" };
+function stateLabel(t: T, state: State): string {
+  return state === "done" ? t("Concluído") : state === "active" ? t("Em andamento") : t("Não iniciado");
+}
 
 function Node({ state, n, size = "sm" }: { state: State; n: number; size?: "sm" | "lg" }) {
   const dim = size === "lg" ? "size-11 text-sm" : "size-8 text-xs";
@@ -41,7 +45,8 @@ function Node({ state, n, size = "sm" }: { state: State; n: number; size?: "sm" 
 }
 
 /** Compact ordered list of a track's courses (used on /trilhas). */
-export function JourneySteps({ courses }: { courses: CourseCardData[] }) {
+export async function JourneySteps({ courses }: { courses: CourseCardData[] }) {
+  const [t, locale] = await Promise.all([getT(), getLocale()]);
   return (
     <ol className="relative space-y-1">
       {courses.map((c, i) => {
@@ -68,17 +73,17 @@ export function JourneySteps({ courses }: { courses: CourseCardData[] }) {
                 </span>
                 <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                   <LevelIndicator level={c.level} />
-                  <span>{plural(c.lessonCount, "aula", "aulas")}</span>
-                  <span>{formatDuration(c.durationMin)}</span>
+                  <span>{plural(c.lessonCount, t("aula"), t("aulas"))}</span>
+                  <span>{formatDuration(c.durationMin, locale)}</span>
                 </span>
                 {state === "active" && (
                   <span className="mt-2 flex items-center gap-2">
-                    <ProgressBar value={c.progress.percent} size="sm" className="max-w-48 flex-1" label={`Progresso em ${c.title}`} />
+                    <ProgressBar value={c.progress.percent} size="sm" className="max-w-48 flex-1" label={t("Progresso em {course}", { course: c.title })} />
                     <span className="font-mono text-[11px] tabular-nums">{c.progress.percent}%</span>
                   </span>
                 )}
               </span>
-              <span className="sr-only">{STATE_LABEL[state]}</span>
+              <span className="sr-only">{stateLabel(t, state)}</span>
               <ArrowRight
                 className="mt-1.5 size-4 shrink-0 text-muted-foreground opacity-0 transition-all group-hover:translate-x-0.5 group-hover:opacity-100"
                 aria-hidden="true"
@@ -92,7 +97,8 @@ export function JourneySteps({ courses }: { courses: CourseCardData[] }) {
 }
 
 /** Detailed vertical path of a track's courses (used on /trilhas/[slug]). */
-export function JourneyTimeline({ courses }: { courses: CourseCardData[] }) {
+export async function JourneyTimeline({ courses }: { courses: CourseCardData[] }) {
+  const [t, locale] = await Promise.all([getT(), getLocale()]);
   // The first course not yet completed is the suggested "next step".
   const nextIdx = courses.findIndex((c) => !c.progress.completedAt);
   return (
@@ -122,7 +128,7 @@ export function JourneyTimeline({ courses }: { courses: CourseCardData[] }) {
               )}
             >
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-xs font-medium text-muted-foreground">Etapa {i + 1}</span>
+                <span className="font-mono text-xs font-medium text-muted-foreground">{t("Etapa {n}", { n: i + 1 })}</span>
                 <span
                   className={cn(
                     "rounded-full px-2 py-0.5 text-[11px] font-medium",
@@ -131,11 +137,11 @@ export function JourneyTimeline({ courses }: { courses: CourseCardData[] }) {
                     state === "todo" && "bg-muted text-muted-foreground",
                   )}
                 >
-                  {STATE_LABEL[state]}
+                  {stateLabel(t, state)}
                 </span>
                 {isNext && state === "todo" && (
                   <span className="rounded-full border border-track/30 px-2 py-0.5 text-[11px] font-medium text-track-strong">
-                    Próximo passo
+                    {t("Próximo passo")}
                   </span>
                 )}
               </div>
@@ -147,30 +153,30 @@ export function JourneyTimeline({ courses }: { courses: CourseCardData[] }) {
                 <LevelIndicator level={c.level} />
                 <span className="inline-flex items-center gap-1.5">
                   <BookOpen className="size-3.5" aria-hidden="true" />
-                  {plural(c.lessonCount, "aula", "aulas")}
+                  {plural(c.lessonCount, t("aula"), t("aulas"))}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <Clock3 className="size-3.5" aria-hidden="true" />
-                  {formatDuration(c.durationMin)}
+                  {formatDuration(c.durationMin, locale)}
                 </span>
               </div>
               <div className="mt-4 flex items-center gap-3 border-t pt-4">
                 {c.progress.enrolled ? (
                   <>
-                    <ProgressBar value={c.progress.percent} size="sm" className="flex-1" label={`Progresso em ${c.title}`} />
+                    <ProgressBar value={c.progress.percent} size="sm" className="flex-1" label={t("Progresso em {course}", { course: c.title })} />
                     <span className="font-mono text-xs font-medium tabular-nums">{c.progress.percent}%</span>
                   </>
                 ) : (
-                  <span className="flex-1 text-sm text-muted-foreground">Matrícula gratuita</span>
+                  <span className="flex-1 text-sm text-muted-foreground">{t("Matrícula gratuita")}</span>
                 )}
                 <span className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-track-strong">
-                  {state === "done" ? "Revisar" : state === "active" ? (
+                  {state === "done" ? t("Revisar") : state === "active" ? (
                     <>
                       <PlayCircle className="size-4" aria-hidden="true" />
-                      Continuar
+                      {t("Continuar")}
                     </>
                   ) : (
-                    "Ver curso"
+                    t("Ver curso")
                   )}
                   <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                 </span>

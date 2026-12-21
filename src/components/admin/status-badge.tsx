@@ -1,6 +1,10 @@
+"use client";
+
+import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 
 export function StatusBadge({ status, className }: { status: "draft" | "published"; className?: string }) {
+  const t = useT();
   const published = status === "published";
   return (
     <span
@@ -16,7 +20,7 @@ export function StatusBadge({ status, className }: { status: "draft" | "publishe
         aria-hidden="true"
         className={cn("size-1.5 rounded-full", published ? "bg-success" : "bg-muted-foreground/60")}
       />
-      {published ? "Publicado" : "Rascunho"}
+      {published ? t("Publicado") : t("Rascunho")}
     </span>
   );
 }

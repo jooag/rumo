@@ -9,12 +9,21 @@ import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const reqHeaders = { current: new Headers() };
+/** Value of the rumo-locale cookie seen by getRequestLocale() (undefined = no cookie → Accept-Language → pt). */
+const reqLocale: { current: string | undefined } = { current: undefined };
 
 vi.mock("next/headers", () => ({
   headers: async () => reqHeaders.current,
-  cookies: async () => ({ get: () => undefined, getAll: () => [], set: () => {}, delete: () => {}, has: () => false }),
+  cookies: async () => ({
+    get: (name: string) => (name === "rumo-locale" && reqLocale.current ? { name, value: reqLocale.current } : undefined),
+    getAll: () => [],
+    set: () => {},
+    delete: () => {},
+    has: () => false,
+  }),
 }));
 vi.mock("next/navigation", () => ({
+  unstable_rethrow: () => {},
   redirect: (url: string) => {
     throw new Error(`REDIRECT:${url}`);
   },
@@ -33,7 +42,7 @@ const { courses, enrollments, lessons, modules, tutorMessages, tracks, user } = 
 const { redis, closeRedis } = await import("@/server/cache/redis");
 const { TUTOR_ANSWER_PREFIX } = await import("@/server/cache/keys");
 const { REFUSAL_MESSAGE } = await import("@/server/ai/prompts");
-const { USER_LIMIT } = await import("@/server/ai/tutor");
+const { USER_LIMIT, GUEST_TUTOR_QUESTION_CAP } = await import("@/server/ai/tutor");
 const route = await import("@/app/api/v1/tutor/[courseId]/messages/route");
 const globalRoute = await import("@/app/api/v1/tutor/global/messages/route");
 
@@ -41,6 +50,7 @@ const suffix = Date.now().toString(36);
 const STUDENT = { email: `tut.student.${suffix}@exemplo.com`, password: "senha-teste-123", name: "Aluno Tutor Teste" };
 const OUTSIDER = { email: `tut.outsider.${suffix}@exemplo.com`, password: "senha-teste-123", name: "Aluno De Fora" };
 const ADMIN = { email: `tut.admin.${suffix}@exemplo.com`, password: "senha-teste-123", name: "Admin Tutor Teste" };
+const GUEST = { email: `tut.guest.${suffix}@exemplo.com`, password: "senha-teste-123", name: "Visitante Tutor Teste" };
 const cookieFor: Record<string, string> = {};
 
 const LESSON_1 = "11111111-1111-4111-8111-111111111111";
@@ -62,7 +72,7 @@ async function signIn(email: string, password: string): Promise<string> {
   return res.headers.getSetCookie().find((c) => c.includes("session_token"))!.split(";")[0];
 }
 
-type Who = "anon" | "student" | "outsider" | "admin";
+type Who = "anon" | "student" | "outsider" | "admin" | "guest";
 function as(who: Who) {
   reqHeaders.current = new Headers(who === "anon" ? {} : { cookie: cookieFor[who] });
 }
@@ -166,11 +176,15 @@ beforeAll(async () => {
   await auth.api.signUpEmail({ body: STUDENT });
   await auth.api.signUpEmail({ body: OUTSIDER });
   await auth.api.signUpEmail({ body: ADMIN });
+  await auth.api.signUpEmail({ body: GUEST });
+  // Guests are created by the demo endpoint with a direct insert; here the flag is set before sign-in.
+  await db.update(user).set({ isGuest: true }).where(eq(user.email, GUEST.email));
   const [adminRow] = await db.select({ id: user.id }).from(user).where(eq(user.email, ADMIN.email));
   await db.update(user).set({ role: "admin" }).where(eq(user.email, ADMIN.email));
   cookieFor.student = await signIn(STUDENT.email, STUDENT.password);
   cookieFor.outsider = await signIn(OUTSIDER.email, OUTSIDER.password);
   cookieFor.admin = await signIn(ADMIN.email, ADMIN.password);
+  cookieFor.guest = await signIn(GUEST.email, GUEST.password);
   const [studentRow] = await db.select({ id: user.id }).from(user).where(eq(user.email, STUDENT.email));
   const [outsiderRow] = await db.select({ id: user.id }).from(user).where(eq(user.email, OUTSIDER.email));
   studentId = studentRow.id;
@@ -210,11 +224,14 @@ beforeAll(async () => {
 afterAll(async () => {
   await db.delete(courses).where(eq(courses.id, courseId));
   await db.delete(tracks).where(eq(tracks.slug, `tut-track-${suffix}`));
-  await db.delete(user).where(inArray(user.email, [STUDENT.email, OUTSIDER.email, ADMIN.email]));
+  await db.delete(user).where(inArray(user.email, [STUDENT.email, OUTSIDER.email, ADMIN.email, GUEST.email]));
   await closeRedis();
 });
 
-beforeEach(() => as("anon"));
+beforeEach(() => {
+  as("anon");
+  reqLocale.current = undefined;
+});
 
 describe("authorization and input checks (no model call)", () => {
   it("401 anonymous", async () => {
@@ -712,3 +729,227 @@ describe("global tutor (scope = every enrolled course, always routed)", () => {
   });
 });
 
+
+describe("English locale (lesson text, answer language, refusal, cache)", () => {
+  const CONTENT_1_EN =
+    "## Context window\n\nThe **context window** is the maximum number of tokens the model considers at once.";
+  const QUOTE_1_EN = "maximum number of tokens the model considers";
+
+  beforeAll(async () => {
+    await db
+      .update(lessons)
+      .set({ titleEn: "Context window", contentMdEn: CONTENT_1_EN })
+      .where(eq(lessons.id, LESSON_1));
+    await db.update(courses).set({ titleEn: "Tutor Test Course" }).where(eq(courses.id, courseId));
+  });
+
+  afterAll(async () => {
+    await db.update(lessons).set({ titleEn: null, contentMdEn: null }).where(eq(lessons.id, LESSON_1));
+    await db.update(courses).set({ titleEn: null }).where(eq(courses.id, courseId));
+  });
+
+  beforeEach(async () => {
+    await clearTutorRows();
+    await db.delete(enrollments).where(eq(enrollments.userId, outsiderId));
+  });
+
+  function capturingStream(value: unknown, sink: string[]) {
+    return new MockLanguageModelV4({
+      doStream: async (o) => {
+        sink.push(JSON.stringify(o.prompt));
+        return { stream: objectStream(value) };
+      },
+    });
+  }
+
+  it("sends the English lesson text, asks for an English answer and verifies quotes against that text", async () => {
+    const { startTutorTurn } = await import("@/server/ai/tutor");
+    const prompts: string[] = [];
+    const model = capturingStream(
+      {
+        status: "answered",
+        answer: "The context window is how many tokens the model reads at once.",
+        citations: [{ lesson_id: LESSON_1, quote: QUOTE_1_EN }],
+      },
+      prompts,
+    );
+    const events = await collect(
+      startTutorTurn({
+        session: await sessionOf("student"),
+        courseId,
+        message: "What is the context window?",
+        locale: "en",
+        models: { tutor: model },
+      }),
+    );
+
+    expect(prompts[0]).toContain("maximum number of tokens the model considers at once");
+    expect(prompts[0]).not.toContain("quantidade máxima de tokens");
+    // Lesson without a translation falls back to Portuguese.
+    expect(prompts[0]).toContain("Temperatura controla a aleatoriedade");
+    expect(prompts[0]).toContain("Responda em inglês");
+    expect(prompts[0]).toContain('do curso \\"Tutor Test Course\\"');
+
+    const final = finalOf(events);
+    expect(final?.message.refused).toBe(false);
+    expect(final?.message.citations).toEqual([
+      { lessonId: LESSON_1, lessonTitle: "Context window", courseSlug: SLUG, courseTitle: "Tutor Test Course", quote: QUOTE_1_EN },
+    ]);
+  });
+
+  it("a Portuguese quote does not ground an English request (it is not in the text the model got) → English refusal", async () => {
+    const { startTutorTurn } = await import("@/server/ai/tutor");
+    const model = new MockLanguageModelV4({
+      doStream: async () => ({
+        stream: objectStream({ status: "answered", answer: "Some answer.", citations: [{ lesson_id: LESSON_1, quote: QUOTE_1 }] }),
+      }),
+    });
+    const events = await collect(
+      startTutorTurn({ session: await sessionOf("student"), courseId, message: "context window?", locale: "en", models: { tutor: model } }),
+    );
+    expect(finalOf(events)?.message).toMatchObject({
+      refused: true,
+      content: "I couldn't find this in this course's content, so I don't know the answer.",
+    });
+  });
+
+  it("global tutor refusal is English too", async () => {
+    const { startTutorTurn } = await import("@/server/ai/tutor");
+    const events = await collect(
+      startTutorTurn({
+        session: await sessionOf("student"),
+        scope: { kind: "global" },
+        message: "What is the capital of Australia?",
+        locale: "en",
+        models: { router: routerMock([]), tutor: answeredModel() },
+      }),
+    );
+    expect(finalOf(events)?.message.content).toBe("I couldn't find this in your courses' content, so I don't know the answer.");
+    await db.delete(tutorMessages).where(and(eq(tutorMessages.userId, studentId), isNull(tutorMessages.courseId)));
+  });
+
+  it("route errors use the request locale (rumo-locale cookie)", async () => {
+    as("student");
+    reqLocale.current = "en";
+    const res = await post({ message: "   " });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: { code: "EMPTY_MESSAGE", message: "Write a question." } });
+    reqLocale.current = undefined;
+    expect(await (await post({ message: "   " })).json()).toMatchObject({ error: { message: "Escreva uma pergunta." } });
+  });
+
+  it("history citation chips use the localized lesson title", async () => {
+    as("student");
+    const { startTutorTurn, listTutorHistory } = await import("@/server/ai/tutor");
+    const session = await sessionOf("student");
+    await collect(startTutorTurn({ session, courseId, message: "O que é a janela de contexto?", models: { tutor: answeredModel() } }));
+    const en = await listTutorHistory(session, { kind: "course", courseId }, "en");
+    const pt = await listTutorHistory(session, { kind: "course", courseId }, "pt");
+    expect(en.find((m) => m.role === "assistant")?.citations[0]?.lessonTitle).toBe("Context window");
+    expect(pt.find((m) => m.role === "assistant")?.citations[0]?.lessonTitle).toBe("Janela de contexto");
+  });
+
+  it("the answer cache is per locale", async () => {
+    const { startTutorTurn } = await import("@/server/ai/tutor");
+    const session = await sessionOf("student");
+    let calls = 0;
+    const model = new MockLanguageModelV4({
+      doStream: async () => {
+        calls++;
+        return {
+          stream: objectStream({ status: "answered", answer: `Answer ${calls}.`, citations: [{ lesson_id: LESSON_1, quote: QUOTE_1_EN }] }),
+        };
+      },
+    });
+    const ask = async (locale: "pt" | "en") => {
+      // Empty history each time, so the cache applies.
+      await db.delete(tutorMessages).where(eq(tutorMessages.courseId, courseId));
+      return collect(startTutorTurn({ session, courseId, message: "context window", locale, models: { tutor: model } }));
+    };
+
+    expect((await ask("en")).find((e) => e.type === "start")).toMatchObject({ cached: false });
+    // Same question in Portuguese: a different cache entry (and a model call).
+    expect((await ask("pt")).find((e) => e.type === "start")).toMatchObject({ cached: false });
+    expect(calls).toBe(2);
+    const again = await ask("en");
+    expect(again.find((e) => e.type === "start")).toMatchObject({ cached: true });
+    expect(finalOf(again)?.message.content).toBe("Answer 1.");
+    expect(calls).toBe(2);
+
+    const { answerCacheKey } = await import("@/server/ai/tutor");
+    const at = new Date(0);
+    expect(answerCacheKey("c", at, "v", "q", "en")).not.toBe(answerCacheKey("c", at, "v", "q", "pt"));
+  });
+});
+
+describe("demo guests: total question cap", () => {
+  let guestId = "";
+
+  beforeAll(async () => {
+    const [g] = await db.select({ id: user.id }).from(user).where(eq(user.email, GUEST.email));
+    guestId = g.id;
+    await db.insert(enrollments).values({ userId: guestId, courseId });
+  });
+
+  beforeEach(async () => {
+    await clearTutorRows();
+    await db.delete(tutorMessages).where(eq(tutorMessages.userId, guestId));
+    await redis.unlink(`tutor:rl:${guestId}`);
+  });
+
+  /** Past questions (user rows), spread over the course thread and the global thread. */
+  async function seedQuestions(n: number) {
+    await db.insert(tutorMessages).values(
+      Array.from({ length: n }, (_, i) => ({
+        userId: guestId,
+        courseId: i % 2 === 0 ? courseId : null,
+        role: "user" as const,
+        content: `pergunta ${i}`,
+        createdAt: new Date(Date.now() - (n - i) * 1000),
+      })),
+    );
+  }
+
+  it(`429 DEMO_TUTOR_LIMIT after ${GUEST_TUTOR_QUESTION_CAP} questions (localized), counted across threads`, async () => {
+    await seedQuestions(GUEST_TUTOR_QUESTION_CAP);
+    as("guest");
+    const res = await post({ message: "mais uma?" });
+    expect(res.status).toBe(429);
+    expect(await res.json()).toMatchObject({
+      error: { code: "DEMO_TUTOR_LIMIT", message: "Limite de perguntas da demonstração atingido." },
+    });
+    reqLocale.current = "en";
+    expect(await (await post({ message: "one more?" })).json()).toMatchObject({
+      error: { code: "DEMO_TUTOR_LIMIT", message: "Demo question limit reached." },
+    });
+  });
+
+  it("below the cap the guest still gets an answer; regular students are not capped", async () => {
+    const { startTutorTurn } = await import("@/server/ai/tutor");
+    await seedQuestions(GUEST_TUTOR_QUESTION_CAP - 1);
+    const events = await collect(
+      startTutorTurn({ session: await sessionOf("guest"), courseId, message: "O que é a janela de contexto?", models: { tutor: answeredModel() } }),
+    );
+    expect(finalOf(events)?.message.refused).toBe(false);
+    // That was question #15: the next one is refused.
+    await expect(
+      startTutorTurn({ session: await sessionOf("guest"), courseId, message: "e agora?", models: { tutor: answeredModel() } }),
+    ).rejects.toMatchObject({ status: 429, code: "DEMO_TUTOR_LIMIT" });
+
+    // A non-guest with more than 15 questions is unaffected by the cap.
+    await db.insert(tutorMessages).values(
+      Array.from({ length: GUEST_TUTOR_QUESTION_CAP + 1 }, (_, i) => ({
+        userId: studentId,
+        courseId,
+        role: "user" as const,
+        content: `q ${i}`,
+        createdAt: new Date(Date.now() - (20 - i) * 1000),
+      })),
+    );
+    await redis.unlink(`tutor:rl:${studentId}`);
+    const ok = await collect(
+      startTutorTurn({ session: await sessionOf("student"), courseId, message: "mais uma", models: { tutor: answeredModel() } }),
+    );
+    expect(finalOf(ok)?.message.refused).toBe(false);
+  });
+});

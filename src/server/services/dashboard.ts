@@ -3,6 +3,8 @@ import { sql, type SQL } from "drizzle-orm";
 import { getOrSet } from "@/server/cache/cache";
 import { DASHBOARD_PREFIX, invalidateDashboard } from "@/server/cache/keys";
 import { db } from "@/server/db";
+import type { Locale } from "@/i18n/config";
+import { contentLocale } from "@/server/i18n/content";
 
 /**
  * Admin dashboard metrics (SPEC module M3).
@@ -11,6 +13,9 @@ import { db } from "@/server/db";
  * - Each metric is cached in Redis on its own key `dashboard:v1:<metric>:<scope>` for 5 minutes
  *   (scope = "all" or a track slug). Writes that change enrollments/progress/catalog call
  *   `invalidateDashboard()` (src/server/cache/keys.ts), which drops every key under the prefix.
+ * - Metrics that carry course/lesson names are cached per content locale:
+ *   `dashboard:v1:<metric>:<scope>:<pt|en>` (same prefix, so invalidation still drops them all).
+ * - One-click demo guests (user.is_guest) are left out of every metric.
  * - Each cached entry carries `computedAt`; the response's `updatedAt` is the OLDEST of them,
  *   i.e. "the data on screen is at least this fresh".
  *
@@ -110,14 +115,18 @@ export type DashboardData = {
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
-/** dashboard:v1:<metric>:<all|flow|focus|mastery> */
-export function dashboardCacheKey(metric: string, track: DashboardTrack | null): string {
-  return `${DASHBOARD_PREFIX}${metric}:${track ?? "all"}`;
+/**
+ * dashboard:v1:<metric>:<all|flow|focus|mastery>[:<locale>]. The locale suffix is used by
+ * metrics that return localized names; every variant shares DASHBOARD_PREFIX, so
+ * invalidateDashboard() still drops them all.
+ */
+export function dashboardCacheKey(metric: string, track: DashboardTrack | null, locale?: Locale): string {
+  return `${DASHBOARD_PREFIX}${metric}:${track ?? "all"}${locale ? `:${locale}` : ""}`;
 }
 
 /** Reads one metric through the Redis cache and stamps when it was computed. */
-function cached<T>(metric: string, track: DashboardTrack | null, load: () => Promise<T>) {
-  return getOrSet<Cached<T>>(dashboardCacheKey(metric, track), DASHBOARD_TTL_SECONDS, async () => ({
+function cached<T>(key: string, load: () => Promise<T>) {
+  return getOrSet<Cached<T>>(key, DASHBOARD_TTL_SECONDS, async () => ({
     data: await load(),
     computedAt: new Date().toISOString(),
   }));
@@ -126,6 +135,20 @@ function cached<T>(metric: string, track: DashboardTrack | null, load: () => Pro
 /** `AND t.slug = $n` when filtering by track; empty otherwise (keeps the unfiltered plan simple). */
 function trackFilter(track: DashboardTrack | null): SQL {
   return track ? sql`and t.slug = ${track}` : sql``;
+}
+
+/**
+ * `AND <alias>.user_id is not a demo guest`. Guests are throwaway one-click
+ * accounts; their activity must not skew the real metrics.
+ */
+function notGuest(alias: "e" | "lp"): SQL {
+  return sql`and not exists (select 1 from "user" gu where gu.id = ${sql.raw(alias)}.user_id and gu.is_guest)`;
+}
+
+/** Localized text column: `coalesce(<alias>.<col>_en, <alias>.<col>)` for English, else the pt column. */
+function loc(locale: Locale, alias: "c" | "l", col: "title"): SQL {
+  const pt = sql.raw(`${alias}.${col}`);
+  return locale === "en" ? sql`coalesce(${sql.raw(`${alias}.${col}_en`)}, ${pt})` : pt;
 }
 
 // ─── Metric queries ─────────────────────────────────────────────────────────
@@ -155,6 +178,7 @@ async function queryKpis(track: DashboardTrack | null): Promise<DashboardKpis> {
         count(*) filter (where e.completed_at is not null)::int                     as completed
       from enrollments e
       where e.course_id in (select id from scoped_courses)
+        ${notGuest("e")}
     ),
     act as (
       select
@@ -171,6 +195,7 @@ async function queryKpis(track: DashboardTrack | null): Promise<DashboardKpis> {
                            and lp.completed_at <  now() - interval '30 days')::int  as lessons_prev30
       from lesson_progress lp
       where lp.course_id in (select id from scoped_courses)
+        ${notGuest("lp")}
     )
     select
       enr.total                                                 as "totalEnrollments",
@@ -213,6 +238,7 @@ async function queryEnrollmentsPerWeek(track: DashboardTrack | null): Promise<We
       from enrollments e
       where e.enrolled_at >= (select min(week_start) from weeks)
         and e.course_id in (select id from scoped_courses)
+        ${notGuest("e")}
       group by 1
     ),
     completed as (
@@ -220,6 +246,7 @@ async function queryEnrollmentsPerWeek(track: DashboardTrack | null): Promise<We
       from enrollments e
       where e.completed_at >= (select min(week_start) from weeks)
         and e.course_id in (select id from scoped_courses)
+        ${notGuest("e")}
       group by 1
     )
     select
@@ -239,11 +266,11 @@ async function queryEnrollmentsPerWeek(track: DashboardTrack | null): Promise<We
  * LEFT JOIN keeps published courses with no enrollments (rate 0). Drafts appear only if they
  * have enrollments. Ordered as the catalog is: track position, then position in track.
  */
-async function queryCompletionByCourse(track: DashboardTrack | null): Promise<CourseCompletion[]> {
+async function queryCompletionByCourse(track: DashboardTrack | null, locale: Locale): Promise<CourseCompletion[]> {
   const rows = await db.execute<CourseCompletion>(sql`
     select
       c.id                                                                as "courseId",
-      c.title                                                             as "title",
+      ${loc(locale, "c", "title")}                                        as "title",
       c.slug                                                              as "slug",
       t.slug                                                              as "track",
       count(e.id)::int                                                    as "enrollments",
@@ -251,7 +278,7 @@ async function queryCompletionByCourse(track: DashboardTrack | null): Promise<Co
       coalesce(count(e.completed_at)::float8 / nullif(count(e.id), 0), 0) as "completionRate"
     from courses c
     join tracks t on t.id = c.track_id
-    left join enrollments e on e.course_id = c.id
+    left join enrollments e on e.course_id = c.id ${notGuest("e")}
     where true ${trackFilter(track)}
     group by c.id, t.slug, t.position
     having c.status = 'published' or count(e.id) > 0
@@ -273,7 +300,7 @@ async function queryEnrollmentsByTrack(track: DashboardTrack | null): Promise<Tr
       coalesce(count(e.id)::float8 / nullif(sum(count(e.id)) over (), 0), 0)  as "share"
     from tracks t
     left join courses c     on c.track_id = t.id
-    left join enrollments e on e.course_id = c.id
+    left join enrollments e on e.course_id = c.id ${notGuest("e")}
     where true ${trackFilter(track)}
     group by t.id
     order by t.position
@@ -296,7 +323,7 @@ async function queryEnrollmentsByTrack(track: DashboardTrack | null): Promise<Tr
  *    and drops out in the join.
  * 4. Count per lesson, % of all enrollments in that course, ranked desc (ties: higher %, then title).
  */
-async function queryAbandonment(track: DashboardTrack | null): Promise<AbandonmentRow[]> {
+async function queryAbandonment(track: DashboardTrack | null, locale: Locale): Promise<AbandonmentRow[]> {
   const rows = await db.execute<AbandonmentRow>(sql`
     with scoped_courses as (
       select c.id
@@ -323,6 +350,7 @@ async function queryAbandonment(track: DashboardTrack | null): Promise<Abandonme
       left join lesson_seq s       on s.lesson_id = lp.lesson_id
       where e.completed_at is null
         and e.course_id in (select id from scoped_courses)
+        ${notGuest("e")}
       group by e.id, e.course_id
       -- greatest() ignores NULLs: with no progress at all, last activity = enrolled_at.
       having greatest(max(e.enrolled_at), max(lp.last_seen_at), max(lp.completed_at))
@@ -341,14 +369,15 @@ async function queryAbandonment(track: DashboardTrack | null): Promise<Abandonme
       select e.course_id, count(*)::int as enrolled
       from enrollments e
       where e.course_id in (select id from scoped_courses)
+        ${notGuest("e")}
       group by e.course_id
     )
     select
       l.id                           as "lessonId",
-      l.title                        as "lessonTitle",
+      ${loc(locale, "l", "title")}  as "lessonTitle",
       s.seq::int                     as "lessonNumber",
       c.id                           as "courseId",
-      c.title                        as "courseTitle",
+      ${loc(locale, "c", "title")}  as "courseTitle",
       c.slug                         as "courseSlug",
       t.slug                         as "track",
       count(*)::int                  as "abandoned",
@@ -361,7 +390,7 @@ async function queryAbandonment(track: DashboardTrack | null): Promise<Abandonme
     join tracks t              on t.id = c.track_id
     join course_enrollments ce on ce.course_id = c.id
     group by l.id, s.seq, c.id, t.slug, ce.enrolled
-    order by "abandoned" desc, "rate" desc, l.title
+    order by "abandoned" desc, "rate" desc, "lessonTitle"
     limit 10
   `);
   return [...rows];
@@ -370,13 +399,14 @@ async function queryAbandonment(track: DashboardTrack | null): Promise<Abandonme
 // ─── Public API ─────────────────────────────────────────────────────────────
 
 /** All dashboard metrics, each read through its own Redis key (computed in parallel on miss). */
-export async function getDashboard(track: DashboardTrack | null = null): Promise<DashboardData> {
+export async function getDashboard(track: DashboardTrack | null = null, locale?: Locale): Promise<DashboardData> {
+  const lang = locale ?? (await contentLocale());
   const [kpis, weekly, byCourse, byTrack, abandonment] = await Promise.all([
-    cached("kpis", track, () => queryKpis(track)),
-    cached("enrollments_per_week", track, () => queryEnrollmentsPerWeek(track)),
-    cached("completion_by_course", track, () => queryCompletionByCourse(track)),
-    cached("enrollments_by_track", track, () => queryEnrollmentsByTrack(track)),
-    cached("abandonment_by_lesson", track, () => queryAbandonment(track)),
+    cached(dashboardCacheKey("kpis", track), () => queryKpis(track)),
+    cached(dashboardCacheKey("enrollments_per_week", track), () => queryEnrollmentsPerWeek(track)),
+    cached(dashboardCacheKey("completion_by_course", track, lang), () => queryCompletionByCourse(track, lang)),
+    cached(dashboardCacheKey("enrollments_by_track", track), () => queryEnrollmentsByTrack(track)),
+    cached(dashboardCacheKey("abandonment_by_lesson", track, lang), () => queryAbandonment(track, lang)),
   ]);
 
   const stamps = [kpis, weekly, byCourse, byTrack, abandonment].map((m) => m.computedAt).sort();
@@ -393,7 +423,7 @@ export async function getDashboard(track: DashboardTrack | null = null): Promise
 }
 
 /** Drops every cached dashboard metric (all scopes) and recomputes the requested scope. */
-export async function refreshDashboard(track: DashboardTrack | null = null): Promise<DashboardData> {
+export async function refreshDashboard(track: DashboardTrack | null = null, locale?: Locale): Promise<DashboardData> {
   await invalidateDashboard();
-  return getDashboard(track);
+  return getDashboard(track, locale);
 }

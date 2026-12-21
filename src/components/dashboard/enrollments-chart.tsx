@@ -2,19 +2,24 @@
 
 import { Area, AreaChart, CartesianGrid, Tooltip, XAxis, YAxis } from "recharts";
 
+import { useLocale, useT } from "@/i18n/client";
 import type { WeeklyPoint } from "@/server/services/dashboard";
 
 import { TooltipPanel } from "./chart-tooltip";
 import { formatInt, formatWeek } from "./format";
 
 const SERIES = [
-  { key: "enrollments", label: "Matrículas", color: "var(--chart-2)" },
-  { key: "completions", label: "Conclusões", color: "var(--chart-1)" },
+  { key: "enrollments", color: "var(--chart-2)" },
+  { key: "completions", color: "var(--chart-1)" },
 ] as const;
 
 /** Weekly enrollments vs course completions (same unit → one y-axis). */
 export function EnrollmentsChart({ data }: { data: WeeklyPoint[] }) {
+  const t = useT();
+  const locale = useLocale();
   const total = data.reduce((s, p) => s + p.enrollments, 0);
+  const label = (s: (typeof SERIES)[number]) => (s.key === "enrollments" ? t("Matrículas") : t("Conclusões"));
+  const week = (iso: string) => formatWeek(iso, locale);
   return (
     <figure className="flex h-full flex-col gap-3">
       <AreaChart
@@ -35,7 +40,7 @@ export function EnrollmentsChart({ data }: { data: WeeklyPoint[] }) {
         <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 3" />
         <XAxis
           dataKey="weekStart"
-          tickFormatter={formatWeek}
+          tickFormatter={week}
           tickLine={false}
           axisLine={false}
           tickMargin={8}
@@ -64,11 +69,11 @@ export function EnrollmentsChart({ data }: { data: WeeklyPoint[] }) {
             if (!active || !p) return null;
             return (
               <TooltipPanel
-                title={`Semana de ${formatWeek(p.weekStart)}`}
+                title={t("Semana de {date}", { date: week(p.weekStart) })}
                 rows={SERIES.map((s) => ({
                   color: s.color,
-                  label: s.label,
-                  value: formatInt(p[s.key]),
+                  label: label(s),
+                  value: formatInt(p[s.key], locale),
                 }))}
               />
             );
@@ -79,7 +84,7 @@ export function EnrollmentsChart({ data }: { data: WeeklyPoint[] }) {
             key={s.key}
             type="monotone"
             dataKey={s.key}
-            name={s.label}
+            name={label(s)}
             stroke={s.color}
             strokeWidth={2}
             fill={`url(#fill-${s.key})`}
@@ -91,10 +96,10 @@ export function EnrollmentsChart({ data }: { data: WeeklyPoint[] }) {
         {SERIES.map((s) => (
           <span key={s.key} className="flex items-center gap-1.5">
             <span aria-hidden="true" className="h-0.5 w-3 rounded-full" style={{ background: s.color }} />
-            {s.label}
+            {label(s)}
           </span>
         ))}
-        <span className="ml-auto tabular-nums">{formatInt(total)} matrículas em 12 semanas</span>
+        <span className="ml-auto tabular-nums">{t("{n} matrículas em 12 semanas", { n: formatInt(total, locale) })}</span>
       </figcaption>
     </figure>
   );

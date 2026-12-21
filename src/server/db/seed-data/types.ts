@@ -37,3 +37,26 @@ export type SeedTrack = {
   position: number;
   courses: SeedCourse[]; // ordered
 };
+
+// ─── English overlay ────────────────────────────────────────────────────────
+/**
+ * English version of a seed course, in src/server/db/seed-data/en/<slug>.ts.
+ * Same shape and order as the Portuguese course: modules[i].lessons[j] is the
+ * translation of the pt lesson at the same position (the seed checks this).
+ * Slugs, levels, types, durations and video URLs come from the pt course.
+ */
+export type SeedLessonEn = { title: string; contentMd: string };
+export type SeedModuleEn = { title: string; lessons: SeedLessonEn[] };
+export type SeedCourseEn = {
+  slug: string;
+  title: string;
+  summary: string;
+  descriptionMd: string;
+  starterQuestions: string[];
+  modules: SeedModuleEn[];
+};
+export type SeedTrackEn = {
+  slug: SeedTrack["slug"];
+  tagline: string;
+  description: string;
+};

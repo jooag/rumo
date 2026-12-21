@@ -6,6 +6,7 @@ import { useId } from "react";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 
 import { MarkdownPreview } from "./markdown-preview";
@@ -28,6 +29,7 @@ export function MarkdownField({
   minRows?: number;
   disabled?: boolean;
 }) {
+  const t = useT();
   const id = useId();
   return (
     <div className="space-y-2">
@@ -36,10 +38,10 @@ export function MarkdownField({
           <Label htmlFor={id}>{label}</Label>
           <TabsList className="h-8">
             <TabsTrigger value="write" className="px-2.5 text-xs">
-              <PencilLine aria-hidden="true" /> Escrever
+              <PencilLine aria-hidden="true" /> {t("Escrever")}
             </TabsTrigger>
             <TabsTrigger value="preview" className="px-2.5 text-xs">
-              <Eye aria-hidden="true" /> Pré-visualizar
+              <Eye aria-hidden="true" /> {t("Pré-visualizar")}
             </TabsTrigger>
           </TabsList>
         </div>
@@ -55,8 +57,8 @@ export function MarkdownField({
             className={cn("rounded-xl bg-card font-mono text-[13px] leading-relaxed shadow-soft md:text-[13px]")}
           />
           <p className="mt-1.5 text-xs text-muted-foreground">
-            Markdown: <code className="font-mono">## título</code>, <code className="font-mono">**negrito**</code>, listas,
-            tabelas e blocos de código. HTML não é renderizado.
+            Markdown: <code className="font-mono">{t("## título")}</code>,{" "}
+            <code className="font-mono">{t("**negrito**")}</code>, {t("listas, tabelas e blocos de código. HTML não é renderizado.")}
           </p>
         </TabsContent>
         <TabsContent value="preview">

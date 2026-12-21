@@ -20,6 +20,7 @@ vi.mock("next/headers", () => ({
   }),
 }));
 vi.mock("next/navigation", () => ({
+  unstable_rethrow: () => {},
   redirect: (url: string) => {
     throw new Error(`REDIRECT:${url}`);
   },
@@ -31,7 +32,7 @@ vi.mock("next/server", async (importOriginal) => ({
 
 const { auth } = await import("@/server/auth/auth");
 const { db } = await import("@/server/db");
-const { user } = await import("@/server/db/schema");
+const { courses, enrollments, lessonProgress, lessons, user } = await import("@/server/db/schema");
 const { redis, closeRedis } = await import("@/server/cache/redis");
 const { DASHBOARD_PREFIX, invalidateDashboard } = await import("@/server/cache/keys");
 const dashboard = await import("@/server/services/dashboard");
@@ -197,7 +198,11 @@ describe("dashboard cache", () => {
     expect(execute).toHaveBeenCalledTimes(METRICS.length); // one SQL query per metric
 
     const keys = await dashboardKeys();
-    expect(keys).toEqual(METRICS.map((m) => `${DASHBOARD_PREFIX}${m}:all`).sort());
+    // Metrics with course/lesson names are cached per content locale (pt without a cookie).
+    const localizedMetrics = new Set(["completion_by_course", "abandonment_by_lesson"]);
+    expect(keys).toEqual(
+      METRICS.map((m) => dashboard.dashboardCacheKey(m, null, localizedMetrics.has(m) ? "pt" : undefined)).sort(),
+    );
     for (const key of keys) {
       const ttl = await redis.ttl(key);
       expect(ttl).toBeGreaterThan(0);
@@ -258,5 +263,61 @@ describe("GET /api/v1/admin/dashboard", () => {
     expect((await refreshRoute.POST(post, {})).status).toBe(403);
     as("admin");
     expect((await refreshRoute.POST(post, {})).status).toBe(200);
+  });
+});
+
+describe("demo guests and locale", () => {
+  const GUEST_ID = `dash-guest-${suffix}`;
+
+  afterAll(async () => {
+    await db.delete(user).where(eq(user.id, GUEST_ID));
+  });
+
+  it("leaves guest users out of every metric", async () => {
+    const before = await dashboard.getDashboard();
+
+    const [course] = await db.select({ id: courses.id }).from(courses).where(eq(courses.status, "published")).limit(1);
+    const [lesson] = await db.select({ id: lessons.id }).from(lessons).where(eq(lessons.courseId, course.id)).limit(1);
+    await db.insert(user).values({ id: GUEST_ID, name: "Visitante", email: `${GUEST_ID}@demo.local`, isGuest: true });
+    await db.insert(enrollments).values({ userId: GUEST_ID, courseId: course.id, completedAt: new Date() });
+    await db.insert(lessonProgress).values({
+      userId: GUEST_ID,
+      lessonId: lesson.id,
+      courseId: course.id,
+      status: "completed",
+      completedAt: new Date(),
+    });
+    await invalidateDashboard();
+
+    const after = await dashboard.getDashboard();
+    expect(after.kpis).toEqual(before.kpis);
+    expect(after.enrollmentsPerWeek).toEqual(before.enrollmentsPerWeek);
+    expect(after.completionByCourse).toEqual(before.completionByCourse);
+    expect(after.enrollmentsByTrack).toEqual(before.enrollmentsByTrack);
+    expect(after.abandonment).toEqual(before.abandonment);
+  });
+
+  it("caches localized metrics per locale under the same prefix", async () => {
+    const [course] = await db
+      .select({ id: courses.id, title: courses.title })
+      .from(courses)
+      .where(eq(courses.status, "published"))
+      .limit(1);
+    const original = await db.select({ titleEn: courses.titleEn }).from(courses).where(eq(courses.id, course.id));
+    await db.update(courses).set({ titleEn: `EN ${course.title}` }).where(eq(courses.id, course.id));
+    try {
+      const pt = await dashboard.getDashboard(null, "pt");
+      const en = await dashboard.getDashboard(null, "en");
+      expect(pt.completionByCourse.find((c) => c.courseId === course.id)?.title).toBe(course.title);
+      expect(en.completionByCourse.find((c) => c.courseId === course.id)?.title).toBe(`EN ${course.title}`);
+
+      const keys = await dashboardKeys();
+      expect(keys).toContain(`${DASHBOARD_PREFIX}completion_by_course:all:pt`);
+      expect(keys).toContain(`${DASHBOARD_PREFIX}completion_by_course:all:en`);
+      await invalidateDashboard();
+      expect(await dashboardKeys()).toEqual([]);
+    } finally {
+      await db.update(courses).set({ titleEn: original[0].titleEn }).where(eq(courses.id, course.id));
+    }
   });
 });

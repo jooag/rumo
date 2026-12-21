@@ -4,6 +4,7 @@ import { Monitor, Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
 
+import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 
 const options = [
@@ -19,6 +20,7 @@ const options = [
  */
 export function ThemePicker({ className }: { className?: string }) {
   const { theme, setTheme } = useTheme();
+  const t = useT();
   const [mounted, setMounted] = useState(false);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot "mounted" flag for SSR-safe theme read
   useEffect(() => setMounted(true), []);
@@ -26,7 +28,7 @@ export function ThemePicker({ className }: { className?: string }) {
   return (
     <div
       role="radiogroup"
-      aria-label="Tema da interface"
+      aria-label={t("Tema da interface")}
       className={cn("grid w-full max-w-64 grid-cols-3 gap-1 rounded-xl bg-muted p-1", className)}
     >
       {options.map(({ value, label, icon: Icon }) => {
@@ -46,7 +48,7 @@ export function ThemePicker({ className }: { className?: string }) {
             )}
           >
             <Icon className="size-4" aria-hidden="true" />
-            {label}
+            {t(label)}
           </button>
         );
       })}

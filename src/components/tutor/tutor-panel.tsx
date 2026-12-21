@@ -12,6 +12,7 @@ import { useCallback, useState, useSyncExternalStore } from "react";
 
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 
 import { TutorChat } from "./tutor-chat";
@@ -42,6 +43,7 @@ function useIsDesktop(): boolean {
 }
 
 export function TutorPanel(props: TutorPanelProps) {
+  const t = useT();
   const { courseId, courseTitle } = props;
   const [open, setOpen] = useState(false);
   const isDesktop = useIsDesktop();
@@ -58,10 +60,10 @@ export function TutorPanel(props: TutorPanelProps) {
 
   const global = courseId === null;
   const body = <TutorChat {...props} global={global} chat={chat} onNavigate={() => setOpen(false)} />;
-  const title = global ? "Tutor dos seus cursos" : "Tutor do curso";
+  const title = global ? t("Tutor dos seus cursos") : t("Tutor do curso");
   const description = global
-    ? "Tire dúvidas sobre qualquer curso em que você está matriculado. As respostas vêm só das aulas, com a fonte citada."
-    : `Tire dúvidas sobre “${courseTitle}”. As respostas vêm só das aulas, com a fonte citada.`;
+    ? t("Tire dúvidas sobre qualquer curso em que você está matriculado. As respostas vêm só das aulas, com a fonte citada.")
+    : t("Tire dúvidas sobre “{course}”. As respostas vêm só das aulas, com a fonte citada.", { course: courseTitle });
 
   return (
     <>
@@ -85,7 +87,7 @@ export function TutorPanel(props: TutorPanelProps) {
             <span className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-amber-300 ring-2 ring-[color:var(--focus-from)] motion-safe:animate-pulse" />
           )}
         </span>
-        {global ? "Pergunte sobre seus cursos" : "Pergunte ao tutor"}
+        {global ? t("Pergunte sobre seus cursos") : t("Pergunte ao tutor")}
       </button>
 
       {isDesktop ? (

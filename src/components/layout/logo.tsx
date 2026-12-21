@@ -1,6 +1,9 @@
+"use client";
+
 import Link from "next/link";
 import { useId } from "react";
 
+import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 
 type LogoProps = {
@@ -51,6 +54,7 @@ export function LogoMark({ className }: { className?: string }) {
 }
 
 export function Logo({ className, markOnly, href = "/", size = "md" }: LogoProps) {
+  const t = useT();
   const content = (
     <span className={cn("inline-flex items-center gap-2.5", className)}>
       <LogoMark className={sizes[size].mark} />
@@ -68,7 +72,7 @@ export function Logo({ className, markOnly, href = "/", size = "md" }: LogoProps
   return (
     <Link
       href={href}
-      aria-label="Rumo — página inicial"
+      aria-label={t("Rumo — página inicial")}
       className="rounded-lg focus-visible:outline-offset-4"
     >
       {content}

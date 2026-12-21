@@ -1,7 +1,10 @@
 import "server-only";
 import { and, asc, count, eq, max, sql, type SQL } from "drizzle-orm";
+import type { Locale } from "@/i18n/config";
 import { db, type Database } from "@/server/db";
-import { courses, enrollments, lessons, modules, tracks, type Course, type Lesson } from "@/server/db/schema";
+import { courses, enrollments, lessons, modules, tracks, user, type Course, type Lesson, type Module } from "@/server/db/schema";
+import { getSession, type AuthSession } from "@/server/auth/guards";
+import { contentLocale, localized, pick } from "@/server/i18n/content";
 import { regenerateLessonSummary, regenerateLessonSummaryDetailed } from "@/server/ai/summaries";
 import { lessonSourceHash } from "@/server/ai/summary-hash";
 import { invalidateDashboard } from "@/server/cache/keys";
@@ -23,14 +26,23 @@ import type {
  * - every curriculum change bumps courses.updated_at: the tutor answer cache keys on it as the
  *   course content version. The course row update also serializes concurrent edits (row lock).
  * - every write invalidates the dashboard cache.
+ *
+ * Localization: reads return the current content locale (English column with Portuguese
+ * fallback). Updates made while the locale is "en" write the *_en columns; "pt" writes the
+ * Portuguese columns. Creates write the given text to both, so a new item exists in both
+ * languages. The AI summary (and its staleness hash) stays based on the Portuguese text.
+ *
+ * Demo guests (user.is_guest admins): see only their own drafts among guest-created courses,
+ * may edit only courses they created, and may never publish (DEMO_READ_ONLY → 403).
+ * Every function that takes an optional trailing `viewer` falls back to the request session.
  */
 
 type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
 type Executor = Database | Tx;
 
-export type AdminErrorCode = "NOT_FOUND" | "CONFLICT" | "INVALID";
+export type AdminErrorCode = "NOT_FOUND" | "CONFLICT" | "INVALID" | "DEMO_READ_ONLY";
 
-/** Domain error; the API layer maps NOT_FOUND→404, CONFLICT→409, INVALID→400. */
+/** Domain error; the API layer maps NOT_FOUND→404, CONFLICT→409, INVALID→400, DEMO_READ_ONLY→403. */
 export class AdminError extends Error {
   constructor(
     readonly code: AdminErrorCode,
@@ -42,6 +54,84 @@ export class AdminError extends Error {
 }
 
 const notFound = (what: string) => new AdminError("NOT_FOUND", `${what} não encontrado(a).`);
+
+// ─── Viewer / demo guests ───────────────────────────────────────────────────
+
+type Viewer = AuthSession | null;
+
+/** The explicit viewer, else the current request's session (null outside a request). */
+async function resolveViewer(viewer?: Viewer): Promise<Viewer> {
+  if (viewer !== undefined) return viewer;
+  try {
+    return await getSession();
+  } catch {
+    return null;
+  }
+}
+
+/** True for one-click demo accounts (user.is_guest). */
+export function isGuestSession(session: Viewer | undefined): boolean {
+  return Boolean(session && (session.user as { isGuest?: boolean }).isGuest);
+}
+
+/**
+ * Guests see a course unless another guest created it (other visitors' drafts stay private):
+ * created_by is null, or its creator is not a guest, or it is the viewer's own course.
+ */
+function guestVisibility(viewer: Viewer): SQL | undefined {
+  if (!viewer || !isGuestSession(viewer)) return undefined;
+  return sql`(${courses.createdBy} is null or ${courses.createdBy} = ${viewer.user.id} or not exists (
+    select 1 from ${user} cu where cu.id = ${courses.createdBy} and cu.is_guest))`;
+}
+
+export const DEMO_EDIT_MESSAGE = "Na demonstração, só é possível editar cursos criados por você.";
+export const DEMO_PUBLISH_MESSAGE = "Na demonstração, publicar cursos está desabilitado.";
+
+/**
+ * Throws DEMO_READ_ONLY when the viewer is a demo guest and the course was not created by
+ * them. No-op for real admins and for unknown courses (the caller reports NOT_FOUND).
+ */
+export async function assertGuestCanEdit(
+  session: Viewer | undefined,
+  courseId: string,
+  exec: Executor = db,
+): Promise<void> {
+  if (!session || !isGuestSession(session)) return;
+  const [row] = await exec.select({ createdBy: courses.createdBy }).from(courses).where(eq(courses.id, courseId));
+  if (!row) return;
+  if (row.createdBy !== session.user.id) throw new AdminError("DEMO_READ_ONLY", DEMO_EDIT_MESSAGE);
+}
+
+// ─── Localization helpers ───────────────────────────────────────────────────
+
+const nonEmpty = <T>(a: T[] | null | undefined) => (a && a.length > 0 ? a : null);
+
+function localizeCourse<T extends Course>(c: T, locale: Locale): T {
+  if (locale !== "en") return c;
+  return {
+    ...c,
+    title: pick(locale, c.title, c.titleEn),
+    summary: pick(locale, c.summary, c.summaryEn),
+    descriptionMd: pick(locale, c.descriptionMd, c.descriptionMdEn),
+    starterQuestions: pick(locale, c.starterQuestions, nonEmpty(c.starterQuestionsEn)),
+  };
+}
+
+function localizeModule<T extends Module>(m: T, locale: Locale): T {
+  return locale === "en" ? { ...m, title: pick(locale, m.title, m.titleEn) } : m;
+}
+
+function localizeLesson<T extends Pick<Lesson, "title" | "titleEn" | "contentMd" | "contentMdEn">>(
+  l: T,
+  locale: Locale,
+): T {
+  if (locale !== "en") return l;
+  const summary =
+    "aiSummary" in l
+      ? { aiSummary: pick(locale, (l as Partial<Lesson>).aiSummary ?? null, (l as Partial<Lesson>).aiSummaryEn) }
+      : {};
+  return { ...l, ...summary, title: pick(locale, l.title, l.titleEn), contentMd: pick(locale, l.contentMd, l.contentMdEn) };
+}
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -203,8 +293,12 @@ export type AdminCourseListItem = {
   updatedAt: Date;
 };
 
-/** Every course (drafts included) with curriculum and enrollment counters. */
-export async function listCourses(): Promise<AdminCourseListItem[]> {
+/**
+ * Every course (drafts included) with curriculum and enrollment counters, in the current
+ * content locale. Demo guests don't see drafts created by other guests.
+ */
+export async function listCourses(viewer?: Viewer): Promise<AdminCourseListItem[]> {
+  const [locale, who] = await Promise.all([contentLocale(), resolveViewer(viewer)]);
   const mc = db
     .select({ courseId: modules.courseId, n: count().as("module_n") })
     .from(modules)
@@ -233,8 +327,8 @@ export async function listCourses(): Promise<AdminCourseListItem[]> {
     .select({
       id: courses.id,
       slug: courses.slug,
-      title: courses.title,
-      summary: courses.summary,
+      title: localized<string>(locale, courses.title, courses.titleEn),
+      summary: localized<string>(locale, courses.summary, courses.summaryEn),
       level: courses.level,
       status: courses.status,
       track: tracks.slug,
@@ -252,6 +346,7 @@ export async function listCourses(): Promise<AdminCourseListItem[]> {
     .leftJoin(mc, eq(mc.courseId, courses.id))
     .leftJoin(lc, eq(lc.courseId, courses.id))
     .leftJoin(ec, eq(ec.courseId, courses.id))
+    .where(guestVisibility(who))
     .orderBy(asc(tracks.position), asc(courses.positionInTrack), asc(courses.title));
 }
 
@@ -265,12 +360,14 @@ export type AdminCourseTree = Course & {
   modules: AdminModule[];
 };
 
-export async function getCourseTree(id: string): Promise<AdminCourseTree | null> {
+/** Course editor data in the current content locale (null when missing or hidden from a guest). */
+export async function getCourseTree(id: string, viewer?: Viewer): Promise<AdminCourseTree | null> {
+  const [locale, who] = await Promise.all([contentLocale(), resolveViewer(viewer)]);
   const [row] = await db
     .select({ course: courses, track: tracks.slug, trackName: tracks.name })
     .from(courses)
     .innerJoin(tracks, eq(tracks.id, courses.trackId))
-    .where(eq(courses.id, id));
+    .where(and(eq(courses.id, id), guestVisibility(who)));
   if (!row) return null;
 
   const [mods, less, [enr]] = await Promise.all([
@@ -286,23 +383,31 @@ export async function getCourseTree(id: string): Promise<AdminCourseTree | null>
   for (const l of less) {
     const { aiSummarySourceHash, ...rest } = l;
     const list = byModule.get(l.moduleId) ?? [];
-    list.push({ ...rest, summaryState: summaryState({ ...l, aiSummarySourceHash }) });
+    // Staleness is computed on the Portuguese source, before localizing.
+    list.push({ ...localizeLesson(rest, locale), summaryState: summaryState({ ...l, aiSummarySourceHash }) });
     byModule.set(l.moduleId, list);
   }
 
   return {
-    ...row.course,
+    ...localizeCourse(row.course, locale),
     track: row.track,
     trackName: row.trackName,
     enrollments: enr?.n ?? 0,
     completions: enr?.done ?? 0,
-    modules: mods.map((m) => ({ id: m.id, title: m.title, position: m.position, lessons: byModule.get(m.id) ?? [] })),
+    modules: mods.map((m) => ({
+      id: m.id,
+      title: pick(locale, m.title, m.titleEn),
+      position: m.position,
+      lessons: byModule.get(m.id) ?? [],
+    })),
   };
 }
 
 type CourseCreate = { [K in keyof CourseCreateInput]-?: NonNullable<CourseCreateInput[K]> };
 
+/** Creates a draft; the given text fills both the Portuguese and the English columns. */
 export async function createCourse(input: CourseCreate, createdBy: string): Promise<Course> {
+  const locale = await contentLocale();
   const attempt = (salt?: string) =>
     db.transaction(async (tx) => {
       const trackId = await trackIdFor(tx, input.track);
@@ -314,10 +419,14 @@ export async function createCourse(input: CourseCreate, createdBy: string): Prom
           positionInTrack: await nextPositionInTrack(tx, trackId),
           slug,
           title: input.title,
+          titleEn: input.title,
           summary: input.summary,
+          summaryEn: input.summary,
           descriptionMd: input.descriptionMd,
+          descriptionMdEn: input.descriptionMd,
           level: input.level,
           starterQuestions: input.starterQuestions,
+          starterQuestionsEn: input.starterQuestions,
           status: "draft",
           createdBy,
         })
@@ -334,20 +443,32 @@ export async function createCourse(input: CourseCreate, createdBy: string): Prom
     course = await attempt(Math.random().toString(36).slice(2, 6));
   }
   await afterWrite();
-  return course;
+  return localizeCourse(course, locale);
 }
 
-export async function updateCourse(id: string, patch: CourseUpdateInput): Promise<Course> {
+/**
+ * Updates course details. Translatable fields go to the *_en columns when the content
+ * locale is English. Demo guests may only edit their own courses and never publish.
+ */
+export async function updateCourse(id: string, patch: CourseUpdateInput, viewer?: Viewer): Promise<Course> {
+  const [locale, who] = await Promise.all([contentLocale(), resolveViewer(viewer)]);
+  const en = locale === "en";
   const course = await db.transaction(async (tx) => {
     const [current] = await tx.select().from(courses).where(eq(courses.id, id)).for("update");
     if (!current) throw notFound("Curso");
+    await assertGuestCanEdit(who, id, tx);
+    if (isGuestSession(who) && patch.status === "published") {
+      throw new AdminError("DEMO_READ_ONLY", DEMO_PUBLISH_MESSAGE);
+    }
 
     const values: Partial<typeof courses.$inferInsert> = { updatedAt: new Date() };
-    if (patch.title !== undefined) values.title = patch.title;
-    if (patch.summary !== undefined) values.summary = patch.summary;
-    if (patch.descriptionMd !== undefined) values.descriptionMd = patch.descriptionMd;
+    if (patch.title !== undefined) values[en ? "titleEn" : "title"] = patch.title;
+    if (patch.summary !== undefined) values[en ? "summaryEn" : "summary"] = patch.summary;
+    if (patch.descriptionMd !== undefined) values[en ? "descriptionMdEn" : "descriptionMd"] = patch.descriptionMd;
     if (patch.level !== undefined) values.level = patch.level;
-    if (patch.starterQuestions !== undefined) values.starterQuestions = patch.starterQuestions;
+    if (patch.starterQuestions !== undefined) {
+      values[en ? "starterQuestionsEn" : "starterQuestions"] = patch.starterQuestions;
+    }
     if (patch.track !== undefined) {
       const trackId = await trackIdFor(tx, patch.track);
       if (trackId !== current.trackId) {
@@ -367,13 +488,15 @@ export async function updateCourse(id: string, patch: CourseUpdateInput): Promis
     return updated;
   });
   await afterWrite();
-  return course;
+  return localizeCourse(course, locale);
 }
 
 /** Deletes a course and everything under it. `confirmSlug` must equal the course slug. */
-export async function deleteCourse(id: string, confirmSlug: string | null): Promise<void> {
+export async function deleteCourse(id: string, confirmSlug: string | null, viewer?: Viewer): Promise<void> {
+  const who = await resolveViewer(viewer);
   const [current] = await db.select({ slug: courses.slug }).from(courses).where(eq(courses.id, id));
   if (!current) throw notFound("Curso");
+  await assertGuestCanEdit(who, id);
   if (confirmSlug !== current.slug) {
     throw new AdminError("INVALID", "Confirme a exclusão enviando ?confirm=<slug do curso>.");
   }
@@ -383,8 +506,11 @@ export async function deleteCourse(id: string, confirmSlug: string | null): Prom
 
 // ─── Modules ────────────────────────────────────────────────────────────────
 
-export async function createModule(courseId: string, title: string) {
+/** Appends a module; the title fills both the Portuguese and the English column. */
+export async function createModule(courseId: string, title: string, viewer?: Viewer) {
+  const [locale, who] = await Promise.all([contentLocale(), resolveViewer(viewer)]);
   const mod = await db.transaction(async (tx) => {
+    await assertGuestCanEdit(who, courseId, tx);
     await lockAndBumpCourse(tx, courseId);
     const [row] = await tx
       .select({ max: max(modules.position) })
@@ -392,22 +518,27 @@ export async function createModule(courseId: string, title: string) {
       .where(eq(modules.courseId, courseId));
     const [created] = await tx
       .insert(modules)
-      .values({ courseId, title, position: (row?.max ?? 0) + 1 })
+      .values({ courseId, title, titleEn: title, position: (row?.max ?? 0) + 1 })
       .returning();
     return created;
   });
   await afterWrite();
-  return mod;
+  return localizeModule(mod, locale);
 }
 
-export async function updateModule(id: string, patch: { title?: string; position?: number }) {
+export async function updateModule(id: string, patch: { title?: string; position?: number }, viewer?: Viewer) {
+  const [locale, who] = await Promise.all([contentLocale(), resolveViewer(viewer)]);
   const mod = await db.transaction(async (tx) => {
     const [current] = await tx.select().from(modules).where(eq(modules.id, id));
     if (!current) throw notFound("Módulo");
+    await assertGuestCanEdit(who, current.courseId, tx);
     await lockAndBumpCourse(tx, current.courseId);
 
     if (patch.title !== undefined) {
-      await tx.update(modules).set({ title: patch.title }).where(eq(modules.id, id));
+      await tx
+        .update(modules)
+        .set(locale === "en" ? { titleEn: patch.title } : { title: patch.title })
+        .where(eq(modules.id, id));
     }
     if (patch.position !== undefined) {
       const siblings = await tx
@@ -426,13 +557,15 @@ export async function updateModule(id: string, patch: { title?: string; position
     return updated;
   });
   await afterWrite();
-  return mod;
+  return localizeModule(mod, locale);
 }
 
-export async function deleteModule(id: string): Promise<void> {
+export async function deleteModule(id: string, viewer?: Viewer): Promise<void> {
+  const who = await resolveViewer(viewer);
   await db.transaction(async (tx) => {
     const [current] = await tx.select().from(modules).where(eq(modules.id, id));
     if (!current) throw notFound("Módulo");
+    await assertGuestCanEdit(who, current.courseId, tx);
     await lockAndBumpCourse(tx, current.courseId);
     await tx.delete(modules).where(eq(modules.id, id));
     const rest = await tx
@@ -452,10 +585,13 @@ export async function deleteModule(id: string): Promise<void> {
 
 // ─── Lessons ────────────────────────────────────────────────────────────────
 
-export async function createLesson(input: LessonCreateInput): Promise<Lesson> {
+/** Appends a lesson; title and content fill both the Portuguese and the English columns. */
+export async function createLesson(input: LessonCreateInput, viewer?: Viewer): Promise<Lesson> {
+  const [locale, who] = await Promise.all([contentLocale(), resolveViewer(viewer)]);
   const lesson = await db.transaction(async (tx) => {
     const [mod] = await tx.select().from(modules).where(eq(modules.id, input.moduleId));
     if (!mod) throw notFound("Módulo");
+    await assertGuestCanEdit(who, mod.courseId, tx);
     await lockAndBumpCourse(tx, mod.courseId);
     const [row] = await tx
       .select({ max: max(lessons.position) })
@@ -468,8 +604,10 @@ export async function createLesson(input: LessonCreateInput): Promise<Lesson> {
         courseId: mod.courseId,
         position: (row?.max ?? 0) + 1,
         title: input.title,
+        titleEn: input.title,
         type: input.type,
         contentMd: input.contentMd,
+        contentMdEn: input.contentMd,
         videoUrl: input.type === "video" ? input.videoUrl : null,
         durationMin: input.durationMin,
       })
@@ -478,14 +616,21 @@ export async function createLesson(input: LessonCreateInput): Promise<Lesson> {
   });
   await afterWrite();
   void regenerateLessonSummary(lesson.id).catch(console.error);
-  return lesson;
+  return localizeLesson(lesson, locale);
 }
 
-export async function updateLesson(id: string, patch: LessonUpdateInput): Promise<Lesson> {
+/**
+ * Edits a lesson. Title/content go to the *_en columns when the content locale is English;
+ * the AI summary only regenerates when the Portuguese source changed.
+ */
+export async function updateLesson(id: string, patch: LessonUpdateInput, viewer?: Viewer): Promise<Lesson> {
+  const [locale, who] = await Promise.all([contentLocale(), resolveViewer(viewer)]);
+  const en = locale === "en";
   let contentChanged = false;
   const lesson = await db.transaction(async (tx) => {
     const [current] = await tx.select().from(lessons).where(eq(lessons.id, id));
     if (!current) throw notFound("Aula");
+    await assertGuestCanEdit(who, current.courseId, tx);
     await lockAndBumpCourse(tx, current.courseId);
 
     const type = patch.type ?? current.type;
@@ -495,12 +640,13 @@ export async function updateLesson(id: string, patch: LessonUpdateInput): Promis
     }
 
     const values: Partial<typeof lessons.$inferInsert> = { type, videoUrl };
-    if (patch.title !== undefined) values.title = patch.title;
-    if (patch.contentMd !== undefined) values.contentMd = patch.contentMd;
+    if (patch.title !== undefined) values[en ? "titleEn" : "title"] = patch.title;
+    if (patch.contentMd !== undefined) values[en ? "contentMdEn" : "contentMd"] = patch.contentMd;
     if (patch.durationMin !== undefined) values.durationMin = patch.durationMin;
     contentChanged =
-      (patch.title !== undefined && patch.title !== current.title) ||
-      (patch.contentMd !== undefined && patch.contentMd !== current.contentMd);
+      !en &&
+      ((patch.title !== undefined && patch.title !== current.title) ||
+        (patch.contentMd !== undefined && patch.contentMd !== current.contentMd));
     await tx.update(lessons).set(values).where(eq(lessons.id, id));
 
     const targetModuleId = patch.moduleId ?? current.moduleId;
@@ -526,13 +672,15 @@ export async function updateLesson(id: string, patch: LessonUpdateInput): Promis
   });
   await afterWrite();
   if (contentChanged) void regenerateLessonSummary(lesson.id).catch(console.error);
-  return lesson;
+  return localizeLesson(lesson, locale);
 }
 
-export async function deleteLesson(id: string): Promise<void> {
+export async function deleteLesson(id: string, viewer?: Viewer): Promise<void> {
+  const who = await resolveViewer(viewer);
   await db.transaction(async (tx) => {
     const [current] = await tx.select().from(lessons).where(eq(lessons.id, id));
     if (!current) throw notFound("Aula");
+    await assertGuestCanEdit(who, current.courseId, tx);
     await lockAndBumpCourse(tx, current.courseId);
     await tx.delete(lessons).where(eq(lessons.id, id));
     const rest = await moduleLessonIds(tx, current.moduleId);
@@ -548,9 +696,12 @@ export async function deleteLesson(id: string): Promise<void> {
  * "Regenerate" action must rerun the LLM even when the stored summary is fresh
  * (regenerateLessonSummaryDetailed would otherwise skip an unchanged hash).
  */
-export async function requestLessonSummary(id: string): Promise<void> {
-  const [row] = await db.select({ id: lessons.id }).from(lessons).where(eq(lessons.id, id));
+export async function requestLessonSummary(id: string, viewer?: Viewer): Promise<void> {
+  const who = await resolveViewer(viewer);
+  const [row] = await db.select({ id: lessons.id, courseId: lessons.courseId }).from(lessons).where(eq(lessons.id, id));
   if (!row) throw notFound("Aula");
+  // Guests can't spend LLM calls on lessons of courses they didn't create.
+  await assertGuestCanEdit(who, row.courseId);
   void regenerateLessonSummaryDetailed(id, { force: true }).catch(console.error);
 }
 
@@ -560,8 +711,10 @@ export async function requestLessonSummary(id: string): Promise<void> {
  * Applies a full ordering: module order plus the lesson order of each module. Lessons may move
  * between modules of the same course. Must list every module and every lesson exactly once.
  */
-export async function reorderCourse(courseId: string, input: ReorderInput): Promise<void> {
+export async function reorderCourse(courseId: string, input: ReorderInput, viewer?: Viewer): Promise<void> {
+  const who = await resolveViewer(viewer);
   await db.transaction(async (tx) => {
+    await assertGuestCanEdit(who, courseId, tx);
     await lockAndBumpCourse(tx, courseId);
     const [mods, less] = await Promise.all([
       tx.select({ id: modules.id }).from(modules).where(eq(modules.courseId, courseId)),
