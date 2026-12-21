@@ -12,6 +12,7 @@ Feito do zero com IA, usando o **Claude Code** como assistente do início ao fim
 ## Sumário
 
 - [O que foi entregue](#o-que-foi-entregue)
+- [Dados de demonstração](#dados-de-demonstração)
 - [Como rodar localmente](#como-rodar-localmente)
 - [Desenvolvimento com IA](#desenvolvimento-com-ia)
 - [Decisões e por quê](#decisões-e-por-quê)
@@ -40,6 +41,10 @@ Feito do zero com IA, usando o **Claude Code** como assistente do início ao fim
 Vem com dados fictícios: 41 usuários (1 admin e 40 alunos), 9 cursos, 67 aulas com conteúdo real em pt-BR, 93 matrículas e progresso com pontos de abandono realistas. Funciona no celular: navegação inferior, tutor em gaveta, testado em 375, 768 e 1280 px.
 
 ---
+
+## Dados de demonstração
+
+O seed (`npm run db:seed`) é **determinístico**: usa um gerador pseudoaleatório com semente fixa (`scripts/seed.ts`). Nomes, matrículas, progresso e pontos de abandono parecem aleatórios, mas saem idênticos em toda execução e em toda máquina (só os ids internos mudam). As contas de demonstração enviadas por e-mail foram escolhidas consultando o banco local e valem igualmente em produção.
 
 ## Como rodar localmente
 
@@ -371,7 +376,9 @@ Cada métrica tem cache próprio no Redis (5 min), apagado em qualquer escrita q
 | Histórico | por aluno e curso | conversa própria do aluno |
 | Sem acesso | 403 se não estiver matriculado | 403 se não tiver nenhuma matrícula |
 
-Os dois usam o mesmo pipeline, os mesmos limites e a mesma checagem de citações. No modo global, uma aula de um curso em que o aluno **não** está matriculado nunca chega ao modelo, e se o roteador devolver o id de uma delas, o servidor descarta.
+Os dois usam o mesmo pipeline, os mesmos limites e a mesma checagem de citações. No modo global, uma aula de um curso em que o aluno **não** está matriculado nunca chega ao modelo, e se o roteador devolver o id de uma delas, o servidor descarta. Na prática: a mesma pergunta ("O que é few-shot prompting?") é respondida para um aluno matriculado em *Prompting na Prática* e recusada para quem não está.
+
+**Perguntas sobre a conta são recusadas de propósito.** "Em quais cursos estou matriculado?" não tem resposta em nenhuma aula, então não há trecho para citar, e o tutor diz que não sabe. Aceitar respostas sem citação para esse tipo de pergunta abriria exceção na principal proteção contra alucinação. Os dados da conta (cursos, progresso, certificados) estão nas telas do aluno; o tutor responde só sobre o conteúdo.
 
 ### Como funciona uma pergunta
 1. **Checagens antes do modelo:** pergunta vazia ou com mais de 1000 caracteres é rejeitada; o aluno precisa estar matriculado (ou ser admin); e os limites do Redis precisam permitir (por aluno, global por minuto e teto diário).

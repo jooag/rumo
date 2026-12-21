@@ -94,3 +94,5 @@ Tool: Claude Code (CLI). Entries are in chronological order. Each one has the pr
 **Verified with the real model:** a question about pandas was routed to the right lesson across 5 courses. A question about few-shot was refused, which is correct because that topic is in a course the student isn't enrolled in. An off-topic question was refused without even calling the answer model.
 **Caught in the browser review:** the global refusal still said "deste curso"; the course name in citation chips was truncated; the header repeated itself; closing the page mid-answer logged spurious errors. All fixed and re-checked.
 
+**Follow-up (screenshot from production):** the global tutor refused "em quais cursos estou matriculado?". That is by design: no lesson contains the answer, so there is nothing to cite, and allowing citation-free answers would weaken the main anti-hallucination rule. The AI proposed showing the enrolled courses in the panel instead; I declined ("nao, nao precisa"), and the behaviour was documented in the README.
+
