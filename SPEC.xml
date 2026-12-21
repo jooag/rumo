@@ -454,7 +454,7 @@
     X-Real-IP for rate limiting (X-Forwarded-For is spoofable behind Cloudflare).
 
     Secrets on the VPS only: /opt/rumo/.env (from .env.production.example), chmod 600.
-    Backups: nightly `docker compose exec -T db pg_dump -U rumo rumo | gzip` to /var/backups/rumo, 7-day retention.
+    Backups: systemd timer rumo-backup.timer (03:30, Persistent=true) runs pg_dump | gzip to /var/backups/rumo, 7-day retention.
 
     CI/CD (GitHub Actions):
     - ci.yml on every push/PR: lint, typecheck, migrate, tests against real Postgres/Redis services, next build.

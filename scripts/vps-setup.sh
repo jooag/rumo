@@ -11,7 +11,8 @@
 #   3. adds the CI runner as a WireGuard peer (10.10.0.4/32)
 #   4. clones the repo to /opt/rumo and writes /opt/rumo/.env with generated secrets
 #   5. adds the rumo.josephik.com block to the host Caddyfile (validated, then reloaded)
-#   6. installs a nightly Postgres backup (7-day retention)
+#   6. installs a nightly Postgres backup as a systemd timer (7-day retention;
+#      logs: journalctl -u rumo-backup; run now: systemctl start rumo-backup)
 # It does NOT start the app: run the first deploy afterwards (printed at the end).
 set -euo pipefail
 
@@ -126,15 +127,46 @@ echo "Caddy validated and reloaded"
 # ── 6. nightly backup ────────────────────────────────────────────────────────
 step "nightly Postgres backup"
 install -d -m 700 /var/backups/rumo
-cat >/etc/cron.daily/rumo-backup <<'EOF'
-#!/bin/sh
-# Nightly dump of the Rumo database; keeps 7 days.
-set -e
+rm -f /etc/cron.daily/rumo-backup   # replaced by the systemd timer below
+cat >/usr/local/sbin/rumo-backup <<'EOF'
+#!/usr/bin/env bash
+# Dump the Rumo database; keep 7 days. pipefail: a failed pg_dump fails the unit
+# instead of leaving a truncated .gz behind (written to .tmp, renamed on success).
+set -euo pipefail
 cd /opt/rumo
-docker compose -f compose.prod.yaml exec -T db pg_dump -U rumo rumo | gzip >"/var/backups/rumo/rumo-$(date +%F).sql.gz"
+out="/var/backups/rumo/rumo-$(date +%F).sql.gz"
+docker compose -f compose.prod.yaml exec -T db pg_dump -U rumo rumo | gzip >"$out.tmp"
+mv "$out.tmp" "$out"
 find /var/backups/rumo -name 'rumo-*.sql.gz' -mtime +7 -delete
+echo "backup ok: $out ($(du -h "$out" | cut -f1))"
 EOF
-chmod 755 /etc/cron.daily/rumo-backup
+chmod 750 /usr/local/sbin/rumo-backup
+cat >/etc/systemd/system/rumo-backup.service <<'EOF'
+[Unit]
+Description=Rumo Postgres backup
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/rumo-backup
+EOF
+cat >/etc/systemd/system/rumo-backup.timer <<'EOF'
+[Unit]
+Description=Nightly Rumo Postgres backup
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+RandomizedDelaySec=15m
+# Run a missed backup at the next boot if the VPS was down at 03:30.
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+systemctl daemon-reload
+systemctl enable --now rumo-backup.timer >/dev/null
+systemctl list-timers rumo-backup.timer --no-pager | head -3
 
 step "done — next steps"
 cat <<EOF
