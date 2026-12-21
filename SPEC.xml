@@ -4,7 +4,7 @@
   Source of truth for building the project with AI coding assistants.
   Deadline: 2026-12-21 (Mon). UI language: pt-BR. Code/comments/docs: English (README may be pt-BR).
 -->
-<spec name="bwg-cursos" version="0.1" date="2026-12-20">
+<spec name="bwg-learning" version="0.1" date="2026-12-20">
 
   <goal>
     A mobile-friendly online course platform with three learning tracks (Flow, Focus, Mastery),

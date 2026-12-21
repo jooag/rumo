@@ -82,7 +82,7 @@ export default async function CertificatePage({ params }: PageProps<"/certificad
                 <p className="text-[11px] font-medium tracking-[0.18em] text-white/75 uppercase">
                   Certificado de conclusão
                 </p>
-                <p className="text-sm font-semibold">Trilhas — BWG Cursos</p>
+                <p className="text-sm font-semibold">BWG-Learning</p>
               </div>
             </div>
             <LogoMark className="relative size-8" />
