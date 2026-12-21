@@ -24,6 +24,7 @@ x-app-env: &app-env
 services:
   app:
     image: rumo:${APP_TAG:-latest}
+    pull_policy: never # built on the VPS by scripts/deploy.sh, never pulled
     build:
       context: .
       target: runner
@@ -69,6 +70,7 @@ services:
   # ── one-off jobs (profile "tools": never started by `up`) ──────────────────
   migrate:
     image: rumo-tools:${APP_TAG:-latest}
+    pull_policy: never
     build:
       context: .
       target: tools
@@ -81,6 +83,10 @@ services:
 
   seed:
     image: rumo-tools:${APP_TAG:-latest}
+    pull_policy: never
+    build:
+      context: .
+      target: tools
     profiles: [tools]
     environment:
       <<: *app-env

@@ -46,6 +46,10 @@ log "starting app $TAG"
 
 if wait_healthy; then
   echo "$TAG" >"$LAST_GOOD_FILE"
+  # Point :latest at the live version, so manual commands without APP_TAG
+  # (e.g. `--profile tools run --rm seed`) use the deployed images.
+  docker tag "rumo:$TAG" rumo:latest
+  docker tag "rumo-tools:$TAG" rumo-tools:latest
   log "healthy — $TAG is live"
   # Keep the current and previous app images; drop older ones.
   docker image ls rumo --format '{{.Tag}}' | grep -vE "^($TAG|latest)$" \
