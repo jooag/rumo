@@ -104,8 +104,6 @@ ${DOMAIN} {
 
     reverse_proxy 127.0.0.1:3000 {
         header_up X-Real-IP {client_ip}
-        header_up X-Forwarded-Proto {scheme}
-        header_up X-Forwarded-Host  {host}
         flush_interval -1
     }
 
@@ -120,9 +118,16 @@ ${DOMAIN} {
 }
 EOF
 fi
-caddy validate --config "$CADDYFILE" --adapter caddyfile >/dev/null
-systemctl reload caddy
-echo "Caddy validated and reloaded"
+caddy validate --config "$CADDYFILE" --adapter caddyfile >/dev/null 2>&1
+# `systemctl reload caddy` goes through Caddy's admin API, which this host
+# disables (`admin off` in the global block): use a restart in that case.
+if grep -qE '^\s*admin\s+off' "$CADDYFILE"; then
+  systemctl restart caddy
+else
+  systemctl reload caddy
+fi
+systemctl is-active --quiet caddy || { echo "Caddy is NOT running: journalctl -u caddy -n 50"; exit 1; }
+echo "Caddy validated and running"
 
 # ── 6. nightly backup ────────────────────────────────────────────────────────
 step "nightly Postgres backup"
