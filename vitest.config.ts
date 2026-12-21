@@ -19,7 +19,10 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["tests/**/*.test.ts"],
-    env: { ...fileEnv, NODE_ENV: "test" },
+    // Tests never call Gemini (models are mocked), but the tutor refuses early
+    // when no key is configured. A fixed placeholder keeps runs hermetic: the
+    // same in CI and locally, and a real key can never be spent by a test.
+    env: { ...fileEnv, NODE_ENV: "test", GOOGLE_GENERATIVE_AI_API_KEY: "test-placeholder-key" },
     // Integration tests share the local Postgres/Redis; avoid cross-file interference.
     fileParallelism: false,
     testTimeout: 15_000,

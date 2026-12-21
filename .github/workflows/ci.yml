@@ -38,15 +38,17 @@ jobs:
       NEXT_TELEMETRY_DISABLED: "1"
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
 
-      - name: Generate throwaway auth secret
-        run: echo "BETTER_AUTH_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+      - name: Generate throwaway secrets
+        run: |
+          echo "BETTER_AUTH_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "SEED_PASSWORD=$(openssl rand -hex 12)" >> "$GITHUB_ENV"
 
       - run: npm ci
       - name: Lint
@@ -55,6 +57,9 @@ jobs:
         run: npm run typecheck
       - name: Migrate database
         run: npm run db:migrate
+      # Integration tests (catalog, dashboard) run against the deterministic demo data.
+      - name: Seed demo data
+        run: npm run db:seed
       - name: Unit + integration tests
         run: npm test
       - name: Build
