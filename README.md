@@ -449,6 +449,10 @@ O roteador e o gerador de resumos têm prompts próprios no mesmo arquivo. Os do
 
 **Por que WireGuard:** o SSH do servidor escuta só no endereço do túnel, então não há porta 22 aberta para a internet, nem para o CI.
 
+**Firewall (UFW):** as portas 80/443 aceitam conexões **só das faixas de IP da Cloudflare**; a 22 só da sub-rede do WireGuard. Na primeira subida, cerca de 1 em cada 3 acessos dava erro 522. A causa era que faltavam 2 das 15 faixas da Cloudflare na lista do UFW (`172.64.0.0/13` e `131.0.72.0/22`), e o log do kernel mostrou os bloqueios vindo exatamente delas. Depois de adicioná-las, 24 de 24 requisições passaram.
+
+**Seed em produção:** o deploy **nunca** roda o seed, porque ele apaga e recria os dados do app. Ele roda uma única vez, à mão: `docker compose -f compose.prod.yaml --profile tools run --rm seed`. O `deploy.sh` marca a versão no ar como `:latest`, então esse comando funciona sem informar a versão.
+
 **Por que o build acontece no VPS e não num registry (GHCR):** menos peças para configurar no prazo. O custo disso é ~2 min de build no servidor a cada deploy, e a imagem em produção não é exatamente a mesma que o CI testou (é outro build do mesmo commit). Está em [próximos passos](#limites-conhecidos-e-próximos-passos).
 
 ---
@@ -480,6 +484,9 @@ Separar CI de deploy é proposital: o CI roda código de qualquer branch ou PR e
 - **Imagem no GHCR:** buildar uma vez no CI e fazer o deploy exatamente da imagem testada, com rollback para qualquer versão.
 - **Testes e2e:** hoje existe um smoke test no Playwright; os fluxos completos (aluno concluir uma aula, admin publicar um curso) foram verificados com Playwright durante o desenvolvimento, mas não estão automatizados no CI.
 - **Conta:** não há recuperação de senha nem verificação de e-mail (exigiria um provedor de e-mail).
+- **Conteúdo sem JavaScript:** as animações de entrada começam invisíveis e só aparecem quando o JS roda. Se o JS não carregar (aconteceu durante os erros 522), a página fica quase em branco. O certo é renderizar visível e animar só depois da hidratação.
+- **Lista de IPs da Cloudflare mantida à mão no firewall:** o ideal é um timer semanal que sincronize o UFW com a lista oficial (`cloudflare.com/ips-v4`).
+- **Aviso de CSP no console:** o Web Analytics da Cloudflare injeta um script que a nossa CSP bloqueia. Não afeta o site; basta desligar o recurso na Cloudflare ou liberar o domínio na CSP.
 - **CSP com `'unsafe-inline'` em scripts:** é o necessário para o Next manter páginas estáticas sem nonce. Com nonces, todas as páginas passariam a ser renderizadas a cada requisição.
 - **Um único servidor:** sem alta disponibilidade. O banco tem backup diário, mas um restore é manual.
 - **Seed destrutivo:** `db:seed` apaga e recria todos os dados do app. Em produção ele roda só uma vez.

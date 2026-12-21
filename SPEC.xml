@@ -487,6 +487,11 @@
       build images tagged with the sha → migrate → swap the app container → wait for /api/v1/health →
       automatic rollback to the last good tag on failure. Then a public smoke test on https://rumo.josephik.com.
     - SSH is never exposed publicly; sshd starts after wg-quick@wg0 (systemd drop-in).
+    - Host firewall (UFW): 80/443 accepted only from Cloudflare's published IPv4 ranges (all 15, incl. 172.64.0.0/13 and
+      131.0.72.0/22, whose absence caused intermittent 522s); 22 only from the WireGuard subnet; 51820/udp open.
+    - The deploy never runs the seed (it wipes app data). Seed runs once by hand:
+      docker compose -f compose.prod.yaml --profile tools run --rm seed. deploy.sh tags the live images as :latest so
+      manual tools commands work without APP_TAG; app/tools images use pull_policy: never (built on the VPS).
     - Secrets: WG_CONFIG, SSH_PRIVATE_KEY, SSH_KNOWN_HOSTS, SSH_HOST=10.10.0.1, SSH_USER=deploy.
   </deploy>
 
@@ -507,6 +512,13 @@
   <extras note="ranked by value/effort; only after M1–M4 are solid">
     <extra rank="1" status="done">Global tutor ("Pergunte sobre seus cursos"): scope = all enrolled courses, always the routed tier (see M4 scope).</extra>
     <extra rank="1" status="done">Certificate on course completion (page + printable view + verification code). Viewing /certificados/{code} requires login (any role).</extra>
+    <extra rank="2" status="todo">Content visible without JS: entry animations (FadeIn/Stagger) start at opacity 0, so if the
+      JS bundle fails to load (seen during the Cloudflare 522s) the page looks almost empty. Render visible by default and
+      animate only after hydration (or via CSS with prefers-reduced-motion).</extra>
+    <extra rank="3" status="todo">Keep UFW in sync with https://www.cloudflare.com/ips-v4/ (weekly systemd timer), instead of a
+      hand-maintained list.</extra>
+    <extra rank="4" status="todo">Cloudflare Web Analytics injects a beacon script our CSP blocks (harmless console error):
+      either disable it for the zone or allow static.cloudflareinsights.com in script-src/connect-src.</extra>
     <extra rank="2" status="todo">Public certificate verification: /verificar/{code} without login, showing only what a verifier needs
       (student name, course, track, completion date, code, "válido"); unknown codes → 404; rate-limited per IP in Redis to prevent code enumeration;
       noindex. The printable /certificados/{code} stays behind login.</extra>
