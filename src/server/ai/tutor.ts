@@ -176,9 +176,15 @@ export async function runGroundedAnswer(opts: GroundedRunOptions): Promise<Groun
 
   if (tier === "routed") {
     await opts.beforeModelCall?.("router");
+    // Follow-ups ("me dá um exemplo disso") only make sense with the earlier questions,
+    // so the router sees the student's recent questions (text only, no answers).
+    const previousQuestions = (opts.history ?? [])
+      .filter((m) => m.role === "user" && typeof m.content === "string")
+      .map((m) => m.content as string);
     const routed = await routeQuestion(opts.question, opts.scope, {
       model: opts.models?.router,
       abortSignal: opts.abortSignal,
+      previousQuestions,
     });
     usage.inputTokens += routed.inputTokens ?? 0;
     usage.outputTokens += routed.outputTokens ?? 0;

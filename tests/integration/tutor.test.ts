@@ -639,6 +639,44 @@ describe("global tutor (scope = every enrolled course, always routed)", () => {
     expect(finalOf(events)?.message).toMatchObject({ refused: true, content: GLOBAL_REFUSAL_MESSAGE, citations: [] });
   });
 
+  it("follow-ups: the router sees the student's previous questions (text only), not on the first turn", async () => {
+    as("student");
+    const { startTutorTurn } = await import("@/server/ai/tutor");
+    const session = await sessionOf("student");
+    const routerPrompts: string[] = [];
+    const turn = (message: string) =>
+      collect(
+        startTutorTurn({
+          session,
+          scope: { kind: "global" },
+          message,
+          models: {
+            router: capturing(routerMock([LESSON_4]), routerPrompts),
+            tutor: new MockLanguageModelV4({
+              doStream: async () => ({
+                stream: objectStream({
+                  status: "answered",
+                  answer: "Resposta do turno.",
+                  citations: [{ lesson_id: LESSON_4, quote: QUOTE_4 }],
+                }),
+              }),
+            }),
+          },
+        }),
+      );
+
+    await turn("O que é few-shot?");
+    await turn("Me dá um exemplo disso.");
+
+    expect(routerPrompts).toHaveLength(2);
+    // The system prompt mentions the tag; only a sent block has the closing tag.
+    expect(routerPrompts[0]).not.toContain("</previous_questions>");
+    expect(routerPrompts[1]).toContain("</previous_questions>");
+    expect(routerPrompts[1]).toContain("O que é few-shot?");
+    // Only questions: the tutor's answers never go to the router.
+    expect(routerPrompts[1]).not.toContain("Resposta do turno.");
+  });
+
   it("keeps the global conversation separate from course conversations", async () => {
     as("student");
     const { startTutorTurn, listTutorHistory } = await import("@/server/ai/tutor");

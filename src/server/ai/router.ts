@@ -50,15 +50,24 @@ export type RouteResult = {
   outputTokens?: number;
 };
 
+/** How many of the student's previous questions the router sees (follow-up context). */
+export const ROUTER_PREVIOUS_QUESTIONS = 3;
+
 export async function routeQuestion(
   question: string,
   list: readonly ScopeLesson[],
-  opts: { model?: LanguageModel; abortSignal?: AbortSignal } = {},
+  opts: {
+    model?: LanguageModel;
+    abortSignal?: AbortSignal;
+    /** The student's earlier questions in this thread, oldest first; the last ROUTER_PREVIOUS_QUESTIONS are used. */
+    previousQuestions?: readonly string[];
+  } = {},
 ): Promise<RouteResult> {
+  const previous = (opts.previousQuestions ?? []).slice(-ROUTER_PREVIOUS_QUESTIONS);
   const result = await generateText({
     model: opts.model ?? routerModel(),
     system: ROUTER_SYSTEM_PROMPT,
-    prompt: buildRouterPrompt(renderCatalog(list), question),
+    prompt: buildRouterPrompt(renderCatalog(list), question, previous),
     output: Output.object({ name: "lesson_selection", schema: routerSchema }),
     providerOptions: lowThinking,
     maxRetries: MODEL_MAX_RETRIES,

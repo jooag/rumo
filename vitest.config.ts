@@ -22,7 +22,15 @@ export default defineConfig({
     // Tests never call Gemini (models are mocked), but the tutor refuses early
     // when no key is configured. A fixed placeholder keeps runs hermetic: the
     // same in CI and locally, and a real key can never be spent by a test.
-    env: { ...fileEnv, NODE_ENV: "test", GOOGLE_GENERATIVE_AI_API_KEY: "test-placeholder-key" },
+    // The daily cap lives in the shared Redis (key tutor:day:<date>), which real
+    // dev usage also increments; tests must not depend on how much the tutor was
+    // used today, so the cap is effectively off here.
+    env: {
+      ...fileEnv,
+      NODE_ENV: "test",
+      GOOGLE_GENERATIVE_AI_API_KEY: "test-placeholder-key",
+      TUTOR_DAILY_CAP: "1000000",
+    },
     // Integration tests share the local Postgres/Redis; avoid cross-file interference.
     fileParallelism: false,
     testTimeout: 15_000,

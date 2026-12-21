@@ -388,10 +388,12 @@ Os dois usam o mesmo pipeline, os mesmos limites e a mesma checagem de citaçõe
 ### Como funciona uma pergunta
 1. **Checagens antes do modelo:** pergunta vazia ou com mais de 1000 caracteres é rejeitada; o aluno precisa estar matriculado (ou ser admin); e os limites do Redis precisam permitir (por aluno, global por minuto e teto diário).
 2. **Cache:** se a mesma primeira pergunta já foi feita sobre o mesmo conteúdo do curso, a resposta sai do Redis, sem gastar cota.
-3. **Contexto:** se o curso cabe no orçamento de tokens, todas as aulas vão para o prompt, cada uma marcada como `<lesson id=… title=…>` (no tutor global, também com `course=…`). Se não cabe, ou se é o tutor global, o roteador escolhe as aulas primeiro.
+3. **Contexto:** se o curso cabe no orçamento de tokens, todas as aulas vão para o prompt, cada uma marcada como `<lesson id=… title=…>` (no tutor global, também com `course=…`). Se não cabe, ou se é o tutor global, o roteador escolhe as aulas primeiro. O roteador recebe o catálogo de resumos, a pergunta atual e **as 3 últimas perguntas do aluno** naquela conversa (só o texto, sem as respostas), para entender perguntas de continuação como "Me dá um exemplo disso.".
 4. **Resposta:** o texto aparece aos poucos na tela (streaming), com o aviso "Conferindo as fontes nas aulas…". Uma recusa nunca mostra texto provisório.
 5. **Validação no servidor:** as citações são conferidas literalmente. Se sobrar alguma válida, a resposta é mostrada com chips **"Aula: título"** que levam à aula. Se não sobrar nenhuma, aparece a recusa fixa, *"Não encontrei isso no conteúdo deste curso, então não sei responder."* (no tutor global: *"…dos seus cursos…"*).
-6. **Histórico:** as duas mensagens são salvas em `tutor_messages`, com as aulas citadas, se houve recusa e os tokens usados. As últimas 6 trocas vão como contexto da próxima pergunta.
+6. **Histórico:** as duas mensagens são salvas em `tutor_messages`, com as aulas citadas, se houve recusa e os tokens usados. As últimas 6 trocas vão como contexto da chamada de resposta.
+
+**Quanto tempo dura cada coisa:** as conversas ficam no Postgres sem expiração (somem só se o aluno ou o curso forem excluídos), e o painel mostra as últimas 50 mensagens. O cache de respostas no Redis dura 24 h (recusas, 1 h), vale só para a primeira pergunta da conversa e deixa de valer quando o conteúdo do curso muda.
 
 ### Prompts do tutor
 Todos estão em [`src/server/ai/prompts.ts`](src/server/ai/prompts.ts). O prompt de sistema da resposta:

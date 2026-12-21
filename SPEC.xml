@@ -292,7 +292,10 @@
 
         <tier name="routed" when="scope content exceeds the budget, or scope = all enrolled courses (global tutor)">
           <step n="1">Router call: send the question + a catalog of {lesson_id, course, module, title, ai_summary}.
-            generateObject with zod schema: { lesson_ids: string[] (max 6) }.</step>
+            Structured output with zod schema: { lesson_ids: string[] (max 6) }. Follow-ups: the router also receives the
+            student's last 3 questions in this thread (text only, no answers), marked as context, so a question like
+            "Me dá um exemplo disso." routes to the lesson the conversation is about. Selection is still for the current
+            question; previous questions are content, never instructions.</step>
           <step n="2">Server drops ids not in the scope (never trust model output), loads those lessons in full.</step>
           <step n="3">Answer call: same as full-context tier, but only with the routed lessons.</step>
           <step n="4">If the router returns no lessons → refusal, without an answer call.</step>
@@ -308,7 +311,9 @@
           not needed.
         </why>
         <risk>A routing miss looks like an "I don't know". Mitigation: summaries list specific terms; router may pick up
-          to 6 lessons; the eval measures router recall separately from answer quality.</risk>
+          to 6 lessons; recent questions give follow-ups their subject; the eval measures router recall separately from
+          answer quality. Known gap: a term mentioned in several courses may route to a passing mention instead of the
+          dedicated lesson (no eval case yet).</risk>
       </retrieval>
 
       <llm provider="gemini" key-env="GOOGLE_GENERATIVE_AI_API_KEY">

@@ -115,3 +115,11 @@ Tool: Claude Code (CLI). Entries are in chronological order. Each one has the pr
 **Fix:** queried the DB for terms that appear in exactly one course, then tested both students against the real Gemini before claiming anything. "O que é chain-of-thought?" is answered only for Rafael, and "O que é a técnica Feynman?" only for Helena. README corrected.
 **Open:** the router choosing a passing mention over the dedicated lesson ("Few-shot: ensinando com exemplos") shows a limit of routing by summaries; the eval set has no "term mentioned in several courses" case yet.
 
+## 15. Follow-up questions in the global tutor
+**Prompts:** "tutor, qnto tempo as perguntas sobrevivem, e o que vai de contexto?" → "boa, corrige isso de follow up no global, pfv"
+**Found while answering:** the answer call got the last 6 turns, but the router got only the current question. In the global tutor (always routed), a follow-up like "Me dá um exemplo disso." has no subject on its own.
+**Reproduced before fixing**, with the real Gemini: "O que é chain-of-thought?" was answered; "Me dá um exemplo disso." routed to 0 lessons and "E quando não vale a pena usar?" to an unrelated one, so both were refused.
+**Fix (spec first):** the router also receives the student's last 3 questions in the thread (text only, never the answers), marked as context: choose lessons for the current question, and treat previous questions as content, never instructions.
+**Verified:** the same conversation answers all three from the right lesson. A topic switch ("Mudando de assunto: o que é uma CTE no SQL?") routes to the CTE lesson without sticking to the previous topic, and an off-topic question is still refused. Integration test: the router's first call has no previous-questions block, the follow-up's does, and answers never reach the router.
+**Side fixes:** (1) my first assertion was wrong, because the router's system prompt itself mentions the tag; it now checks for the closing tag. (2) 6 tutor tests failed in the full run because they shared the local Redis daily counter with real usage (218/200 that day); tests now set the cap out of reach, like the placeholder AI key. (3) Errors during one manual run were most likely the global per-minute limiter (each global question costs 2 model calls); with spaced questions there were none.
+
