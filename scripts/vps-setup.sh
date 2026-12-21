@@ -92,8 +92,10 @@ fi
 
 # ── 5. Caddy ─────────────────────────────────────────────────────────────────
 step "Caddy block for ${DOMAIN}"
+CADDY_BACKUP=""
 if ! grep -q "^${DOMAIN} {" "$CADDYFILE"; then
-  cp "$CADDYFILE" "${CADDYFILE}.bak.$(date +%Y%m%d%H%M%S)"
+  CADDY_BACKUP="${CADDYFILE}.bak.$(date +%Y%m%d%H%M%S)"
+  cp "$CADDYFILE" "$CADDY_BACKUP"
   cat >>"$CADDYFILE" <<EOF
 
 # Rumo (course platform): Next.js app in Docker, published on 127.0.0.1:3000
@@ -118,6 +120,10 @@ ${DOMAIN} {
 }
 EOF
 fi
+# Caddy runs as user `caddy`: create its new log file up front. `caddy validate`
+# runs as root here, so it cannot catch a log file the service can't open.
+[[ -e /var/log/caddy/rumo-access.log ]] || install -o caddy -g caddy -m 640 /dev/null /var/log/caddy/rumo-access.log
+chown caddy:caddy /var/log/caddy/rumo-access.log
 caddy validate --config "$CADDYFILE" --adapter caddyfile >/dev/null 2>&1
 # `systemctl reload caddy` goes through Caddy's admin API, which this host
 # disables (`admin off` in the global block): use a restart in that case.
@@ -126,7 +132,17 @@ if grep -qE '^\s*admin\s+off' "$CADDYFILE"; then
 else
   systemctl reload caddy
 fi
-systemctl is-active --quiet caddy || { echo "Caddy is NOT running: journalctl -u caddy -n 50"; exit 1; }
+sleep 2
+if ! systemctl is-active --quiet caddy; then
+  echo "Caddy did NOT come back up:"; journalctl -u caddy -n 15 --no-pager || true
+  if [[ -n "$CADDY_BACKUP" ]]; then
+    echo "restoring the previous Caddyfile so the other sites stay online"
+    cp "$CADDY_BACKUP" "$CADDYFILE"
+    systemctl reset-failed caddy || true
+    systemctl restart caddy
+  fi
+  exit 1
+fi
 echo "Caddy validated and running"
 
 # ── 6. nightly backup ────────────────────────────────────────────────────────
