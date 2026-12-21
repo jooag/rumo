@@ -50,7 +50,8 @@ export function LoginForm() {
       return;
     }
     const role = (data.user as { role?: string }).role;
-    router.replace(role === "admin" ? "/admin" : "/inicio");
+    const home = role === "admin" ? "/admin" : "/inicio";
+    router.replace(safeReturnPath(role) ?? home);
     router.refresh();
   }
 
@@ -114,4 +115,15 @@ export function LoginForm() {
       <DemoAccessHint />
     </AuthCard>
   );
+}
+
+/**
+ * `?next=` set by src/proxy.ts. Only same-site absolute paths are accepted
+ * (no "//host" or "/\\host" open redirects); students are never sent to /admin.
+ */
+function safeReturnPath(role: string | undefined): string | null {
+  const next = new URLSearchParams(window.location.search).get("next");
+  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return null;
+  if (role !== "admin" && next.startsWith("/admin")) return null;
+  return next;
 }

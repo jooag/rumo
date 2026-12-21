@@ -1,0 +1,98 @@
+# Production stack (VPS). The host's Caddy terminates TLS and proxies
+# bwg.josephik.com → 127.0.0.1:3000. Postgres and Redis are never published.
+#
+#   cp .env.production.example .env   # fill in real values
+#   docker compose -f compose.prod.yaml build
+#   docker compose -f compose.prod.yaml --profile tools run --rm migrate
+#   docker compose -f compose.prod.yaml up -d
+#   docker compose -f compose.prod.yaml --profile tools run --rm seed   # first deploy only
+name: bwg
+
+x-app-env: &app-env
+  NODE_ENV: production
+  DATABASE_URL: postgres://bwg:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/bwg
+  REDIS_URL: redis://redis:6379
+  BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET}
+  BETTER_AUTH_URL: ${BETTER_AUTH_URL:-https://bwg.josephik.com}
+  GOOGLE_GENERATIVE_AI_API_KEY: ${GOOGLE_GENERATIVE_AI_API_KEY:-}
+  TUTOR_MODEL: ${TUTOR_MODEL:-gemini-4-hydrogen}
+  TUTOR_ROUTER_MODEL: ${TUTOR_ROUTER_MODEL:-gemini-flash-lite-latest}
+  TUTOR_GLOBAL_RPM: ${TUTOR_GLOBAL_RPM:-8}
+  TUTOR_DAILY_CAP: ${TUTOR_DAILY_CAP:-200}
+  TUTOR_MAX_CONTEXT_TOKENS: ${TUTOR_MAX_CONTEXT_TOKENS:-60000}
+
+services:
+  app:
+    image: bwg-learning:${APP_TAG:-latest}
+    build:
+      context: .
+      target: runner
+    restart: unless-stopped
+    environment: *app-env
+    ports:
+      - "127.0.0.1:3000:3000" # reachable only by the host's Caddy
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    networks: [internal]
+
+  db:
+    image: docker.io/library/postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: bwg
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: bwg
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bwg -d bwg"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [internal]
+
+  redis:
+    image: docker.io/library/redis:7-alpine
+    restart: unless-stopped
+    # AOF keeps rate-limit windows and the tutor's daily cap across restarts.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "128mb", "--maxmemory-policy", "volatile-lru"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [internal]
+
+  # ── one-off jobs (profile "tools": never started by `up`) ──────────────────
+  migrate:
+    image: bwg-learning-tools:${APP_TAG:-latest}
+    build:
+      context: .
+      target: tools
+    profiles: [tools]
+    environment: *app-env
+    command: ["npx", "tsx", "scripts/migrate.ts"]
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [internal]
+
+  seed:
+    image: bwg-learning-tools:${APP_TAG:-latest}
+    profiles: [tools]
+    environment:
+      <<: *app-env
+      SEED_PASSWORD: ${SEED_PASSWORD:?set SEED_PASSWORD}
+    command: ["npx", "tsx", "scripts/seed.ts"]
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [internal]
+
+volumes:
+  pgdata:
+  redisdata:
+
+networks:
+  internal:
