@@ -94,7 +94,7 @@ export function AuthBrandPanel() {
       </div>
 
       <p className="text-xs text-white/50">
-        BWG-Learning · Projeto demonstrativo com dados fictícios.
+        Rumo · Projeto demonstrativo com dados fictícios.
       </p>
     </div>
   );

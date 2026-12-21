@@ -69,22 +69,22 @@ return {0, 0, retry}
 `;
 
 type WithSlidingWindow = Redis & {
-  bwgSlidingWindow(key: string, windowMs: number, limit: number, member: string): Promise<[number, number, number]>;
+  rumoSlidingWindow(key: string, windowMs: number, limit: number, member: string): Promise<[number, number, number]>;
 };
 
 /** Exposed for tests (to simulate Redis failures). */
 export function limiterClient(): WithSlidingWindow {
   const client = redis as WithSlidingWindow;
   // defineCommand caches the script (EVALSHA with EVAL fallback).
-  if (typeof client.bwgSlidingWindow !== "function") {
-    client.defineCommand("bwgSlidingWindow", { numberOfKeys: 1, lua: SLIDING_WINDOW_LUA });
+  if (typeof client.rumoSlidingWindow !== "function") {
+    client.defineCommand("rumoSlidingWindow", { numberOfKeys: 1, lua: SLIDING_WINDOW_LUA });
   }
   return client;
 }
 
 export async function rateLimit({ key, limit, windowSeconds, failMode }: RateLimitOptions): Promise<RateLimitResult> {
   try {
-    const [allowed, remaining, retryMs] = await limiterClient().bwgSlidingWindow(
+    const [allowed, remaining, retryMs] = await limiterClient().rumoSlidingWindow(
       key,
       Math.round(windowSeconds * 1000),
       limit,

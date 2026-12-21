@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploys one commit on the VPS. Run as the `deploy` user from /opt/bwg:
+# Deploys one commit on the VPS. Run as the `deploy` user from /opt/rumo:
 #   scripts/deploy.sh <git-sha>
 # Called by .github/workflows/deploy.yml over SSH (through WireGuard), or by hand.
 #
@@ -48,8 +48,8 @@ if wait_healthy; then
   echo "$TAG" >"$LAST_GOOD_FILE"
   log "healthy — $TAG is live"
   # Keep the current and previous app images; drop older ones.
-  docker image ls bwg-learning --format '{{.Tag}}' | grep -vE "^($TAG|latest)$" \
-    | tail -n +2 | xargs -r -I{} docker image rm "bwg-learning:{}" >/dev/null 2>&1 || true
+  docker image ls rumo --format '{{.Tag}}' | grep -vE "^($TAG|latest)$" \
+    | tail -n +2 | xargs -r -I{} docker image rm "rumo:{}" >/dev/null 2>&1 || true
   docker image prune -f >/dev/null 2>&1 || true
   exit 0
 fi

@@ -8,7 +8,7 @@ Tool: Claude Code (CLI). Entries are in chronological order. Each one has the pr
 ## 1. Reading the case and choosing infrastructure
 **Prompt:** "read the pdf at this folder. i have a vps. should i use the free options they listed or put it on my vps?"
 **Result:** Comparison of free tiers vs. VPS. Render Free cold starts and Supabase Free pausing after 7 idle days are real risks for graders.
-**Decision:** Self-host on my VPS behind Caddy at `bwg.josephik.com`; get it running locally first.
+**Decision:** Self-host on my VPS behind Caddy at `rumo.josephik.com`; get it running locally first.
 
 ## 2. Self-hosted auth and database
 **Prompt:** "isnt there a self hosted auth and database solution?"
@@ -52,3 +52,15 @@ Tool: Claude Code (CLI). Entries are in chronological order. Each one has the pr
 **Approach:** Instead of guessing model names, the AI listed the models available to the key through the API, and checked which model each `-latest` alias actually runs.
 **Comparison:** A web search compared Helium and Hydrogen. Helium scores higher and is faster, but one source reports Hydrogen hallucinates less (8% vs 18%). For a tutor graded on staying grounded, hallucination rate matters most, so Hydrogen was chosen.
 **Problem found:** `gemini-4-hydrogen` never responded on the free-tier key (no response within 4 minutes, with or without streaming), while `gemini-flash-latest` (`gemini-3.8-flash`) answered in seconds. Model choice still open.
+
+## 8. Deploy planning, VPS access and naming
+**Prompts:** "vamos planejando o deploy" / WireGuard config lost, "how to build another one?" / "ssh … port 22 refused" / "should we use github actions? how would it work?" / renaming ("muda pra BWG-Learning", then "Rumo").
+**Approach:**
+- **WireGuard:** recovered access by adding a new peer instead of rebuilding the server (the client keypair was generated locally, so the private key never left the machine). Cloudflare's proxy IP was ruled out as the endpoint because WireGuard's UDP can't pass through it.
+- **SSH:** diagnosed from `journalctl`: `ListenAddress 10.10.0.1` failed at boot because `wg0` wasn't up yet. Fixed with a systemd drop-in that orders sshd after `wg-quick@wg0` and restarts it on failure.
+- **Image:** multi-stage Docker image (standalone runner + tools target) and `compose.prod.yaml` with the app only on `127.0.0.1:3000`. Built and smoke-tested locally before touching the VPS.
+- **CD:** after CI passes on `main`, the runner joins WireGuard and runs `scripts/deploy.sh` (health-gated, automatic rollback).
+**Issues the AI found while reviewing:**
+- **Spoofable rate limit:** the login limit keyed on the first `X-Forwarded-For` hop, which a client can spoof behind Cloudflare. Fixed to trust only `X-Real-IP`, which Caddy sets.
+- **Redirects:** the production build answered 200 + client redirect for logged-out pages. Added `src/proxy.ts` for real 307s, plus a safe `?next=` return path.
+- **Number formatting:** Geist Mono rendered pt-BR decimals as "18 , 3%"; dashboard numbers now use the sans font with tabular figures.

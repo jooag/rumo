@@ -1,19 +1,19 @@
 # Production stack (VPS). The host's Caddy terminates TLS and proxies
-# bwg.josephik.com → 127.0.0.1:3000. Postgres and Redis are never published.
+# rumo.josephik.com → 127.0.0.1:3000. Postgres and Redis are never published.
 #
 #   cp .env.production.example .env   # fill in real values
 #   docker compose -f compose.prod.yaml build
 #   docker compose -f compose.prod.yaml --profile tools run --rm migrate
 #   docker compose -f compose.prod.yaml up -d
 #   docker compose -f compose.prod.yaml --profile tools run --rm seed   # first deploy only
-name: bwg
+name: rumo
 
 x-app-env: &app-env
   NODE_ENV: production
-  DATABASE_URL: postgres://bwg:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/bwg
+  DATABASE_URL: postgres://rumo:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/rumo
   REDIS_URL: redis://redis:6379
   BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET}
-  BETTER_AUTH_URL: ${BETTER_AUTH_URL:-https://bwg.josephik.com}
+  BETTER_AUTH_URL: ${BETTER_AUTH_URL:-https://rumo.josephik.com}
   GOOGLE_GENERATIVE_AI_API_KEY: ${GOOGLE_GENERATIVE_AI_API_KEY:-}
   TUTOR_MODEL: ${TUTOR_MODEL:-gemini-4-hydrogen}
   TUTOR_ROUTER_MODEL: ${TUTOR_ROUTER_MODEL:-gemini-flash-lite-latest}
@@ -23,7 +23,7 @@ x-app-env: &app-env
 
 services:
   app:
-    image: bwg-learning:${APP_TAG:-latest}
+    image: rumo:${APP_TAG:-latest}
     build:
       context: .
       target: runner
@@ -40,13 +40,13 @@ services:
     image: docker.io/library/postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: bwg
+      POSTGRES_USER: rumo
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
-      POSTGRES_DB: bwg
+      POSTGRES_DB: rumo
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U bwg -d bwg"]
+      test: ["CMD-SHELL", "pg_isready -U rumo -d rumo"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -68,7 +68,7 @@ services:
 
   # ── one-off jobs (profile "tools": never started by `up`) ──────────────────
   migrate:
-    image: bwg-learning-tools:${APP_TAG:-latest}
+    image: rumo-tools:${APP_TAG:-latest}
     build:
       context: .
       target: tools
@@ -80,7 +80,7 @@ services:
     networks: [internal]
 
   seed:
-    image: bwg-learning-tools:${APP_TAG:-latest}
+    image: rumo-tools:${APP_TAG:-latest}
     profiles: [tools]
     environment:
       <<: *app-env

@@ -18,8 +18,8 @@ export function TrackLegend({ data }: { data: TrackEnrollments[] }) {
             />
             <Icon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
             <span className="flex-1 truncate">{t.name}</span>
-            <span className="font-mono font-medium tabular-nums">{formatInt(t.enrollments)}</span>
-            <span className="w-10 text-right font-mono text-xs text-muted-foreground tabular-nums">
+            <span className="font-medium tabular-nums">{formatInt(t.enrollments)}</span>
+            <span className="w-10 text-right text-xs text-muted-foreground tabular-nums">
               {formatPct(t.share)}
             </span>
           </li>

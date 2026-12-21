@@ -94,7 +94,7 @@ export function EnrollmentsChart({ data }: { data: WeeklyPoint[] }) {
             {s.label}
           </span>
         ))}
-        <span className="ml-auto font-mono tabular-nums">{formatInt(total)} matrículas em 12 semanas</span>
+        <span className="ml-auto tabular-nums">{formatInt(total)} matrículas em 12 semanas</span>
       </figcaption>
     </figure>
   );

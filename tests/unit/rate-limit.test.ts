@@ -66,7 +66,7 @@ describe("rateLimit (sliding window)", () => {
 
   it("fails open or closed when Redis errors", async () => {
     const client = limiterClient();
-    vi.spyOn(client, "bwgSlidingWindow").mockRejectedValue(new Error("ECONNREFUSED"));
+    vi.spyOn(client, "rumoSlidingWindow").mockRejectedValue(new Error("ECONNREFUSED"));
     vi.spyOn(console, "error").mockImplementation(() => {});
 
     const open = await rateLimit({ key: `${P}x`, limit: 5, windowSeconds: 60, failMode: "open" });

@@ -28,7 +28,7 @@ jobs:
     timeout-minutes: 20
     environment:
       name: production
-      url: https://bwg.josephik.com
+      url: https://rumo.josephik.com
     env:
       SHA: ${{ github.event.inputs.sha || github.event.workflow_run.head_sha || github.sha }}
     steps:
@@ -54,12 +54,12 @@ jobs:
       - name: Deploy ${{ env.SHA }}
         run: |
           ssh -o BatchMode=yes "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" \
-            "cd /opt/bwg && git fetch --quiet origin && git checkout --quiet --detach '$SHA' && scripts/deploy.sh '$SHA'"
+            "cd /opt/rumo && git fetch --quiet origin && git checkout --quiet --detach '$SHA' && scripts/deploy.sh '$SHA'"
 
       - name: Public smoke test
         run: |
           for i in $(seq 1 10); do
-            curl -fsS https://bwg.josephik.com/api/v1/health && exit 0
+            curl -fsS https://rumo.josephik.com/api/v1/health && exit 0
             sleep 5
           done
           exit 1

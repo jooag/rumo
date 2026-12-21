@@ -25,7 +25,7 @@ export function AbandonmentTable({ rows }: { rows: AbandonmentRow[] }) {
           <TableBody>
             {rows.map((r, i) => (
               <TableRow key={r.lessonId}>
-                <TableCell className="font-mono text-xs text-muted-foreground tabular-nums">
+                <TableCell className="text-xs text-muted-foreground tabular-nums">
                   {i + 1}
                 </TableCell>
                 <TableCell className="max-w-72 whitespace-normal">
@@ -38,7 +38,7 @@ export function AbandonmentTable({ rows }: { rows: AbandonmentRow[] }) {
                     <TrackBadge track={r.track} />
                   </div>
                 </TableCell>
-                <TableCell className="text-right font-mono font-semibold tabular-nums">
+                <TableCell className="text-right font-semibold tabular-nums">
                   {formatInt(r.abandoned)}
                 </TableCell>
                 <TableCell>
@@ -54,7 +54,7 @@ export function AbandonmentTable({ rows }: { rows: AbandonmentRow[] }) {
       <ol className="divide-y lg:hidden">
         {rows.map((r, i) => (
           <li key={r.lessonId} className="flex gap-3 py-3 first:pt-0 last:pb-0">
-            <span className="w-5 shrink-0 pt-0.5 font-mono text-xs text-muted-foreground tabular-nums">
+            <span className="w-5 shrink-0 pt-0.5 text-xs text-muted-foreground tabular-nums">
               {i + 1}
             </span>
             <div className="min-w-0 flex-1 space-y-1.5">
@@ -66,7 +66,7 @@ export function AbandonmentTable({ rows }: { rows: AbandonmentRow[] }) {
                 </span>
               </div>
               <div className="flex items-center gap-3">
-                <span className="font-mono text-sm font-semibold tabular-nums">
+                <span className="text-sm font-semibold tabular-nums">
                   {formatInt(r.abandoned)}{" "}
                   <span className="font-sans text-xs font-normal text-muted-foreground">alunos</span>
                 </span>
@@ -89,7 +89,7 @@ function RateBar({ row, className }: { row: AbandonmentRow; className?: string }
       <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-track-soft">
         <div className="h-full rounded-full bg-track" style={{ width: `${Math.min(row.rate, 1) * 100}%` }} />
       </div>
-      <span className="w-10 text-right font-mono text-xs tabular-nums">{formatPct(row.rate)}</span>
+      <span className="w-10 text-right text-xs tabular-nums">{formatPct(row.rate)}</span>
     </div>
   );
 }

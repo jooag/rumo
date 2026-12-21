@@ -14,7 +14,7 @@ export function TooltipPanel({ title, rows }: { title: string; rows: Row[] }) {
               <span aria-hidden="true" className="size-2 rounded-full" style={{ background: r.color }} />
               {r.label}
             </span>
-            <span className="font-mono font-medium tabular-nums">{r.value}</span>
+            <span className="font-medium tabular-nums">{r.value}</span>
           </li>
         ))}
       </ul>

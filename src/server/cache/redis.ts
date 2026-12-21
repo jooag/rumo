@@ -15,7 +15,7 @@ import { env } from "@/server/env";
  * - Reconnects in the background with capped backoff.
  */
 
-const globalForRedis = globalThis as unknown as { __bwgRedis?: Redis };
+const globalForRedis = globalThis as unknown as { __rumoRedis?: Redis };
 
 let lastErrorLog = 0;
 
@@ -42,10 +42,10 @@ function createClient(): Redis {
   return client;
 }
 
-export const redis: Redis = globalForRedis.__bwgRedis ?? createClient();
+export const redis: Redis = globalForRedis.__rumoRedis ?? createClient();
 
 if (env.NODE_ENV !== "production") {
-  globalForRedis.__bwgRedis = redis;
+  globalForRedis.__rumoRedis = redis;
 }
 
 /** True when Redis answers PING. Never throws. */

@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# BWG-Learning: multi-stage image.
+# Rumo: multi-stage image.
 #   runner → the production web server (Next.js standalone, ~small, non-root)
 #   tools  → full toolchain for one-off jobs: migrations, seed, AI summaries, eval
 # Build:  docker compose -f compose.prod.yaml build

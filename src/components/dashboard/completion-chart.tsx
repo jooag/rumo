@@ -26,7 +26,7 @@ export function CompletionChart({ data }: { data: CourseCompletion[] }) {
               <li key={c.courseId} className="space-y-1.5">
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="min-w-0 text-sm text-pretty">{c.title}</span>
-                  <span className="shrink-0 font-mono text-sm font-semibold tabular-nums">
+                  <span className="shrink-0 text-sm font-semibold tabular-nums">
                     {formatPct(c.completionRate)}
                   </span>
                 </div>
@@ -43,7 +43,7 @@ export function CompletionChart({ data }: { data: CourseCompletion[] }) {
                     style={{ width: `${Math.min(c.completionRate, 1) * 100}%` }}
                   />
                 </div>
-                <p className="font-mono text-xs text-muted-foreground tabular-nums">
+                <p className="text-xs text-muted-foreground tabular-nums">
                   {formatInt(c.completed)} de {formatInt(c.enrollments)} matrículas
                 </p>
               </li>

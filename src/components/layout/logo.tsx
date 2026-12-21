@@ -55,10 +55,10 @@ export function Logo({ className, markOnly, href = "/", size = "md" }: LogoProps
     <span className={cn("inline-flex items-center gap-2.5", className)}>
       <LogoMark className={sizes[size].mark} />
       {markOnly ? (
-        <span className="sr-only">BWG-Learning</span>
+        <span className="sr-only">Rumo</span>
       ) : (
         <span className={cn("font-semibold tracking-tight whitespace-nowrap", sizes[size].text)}>
-          BWG-Learning
+          Rumo
         </span>
       )}
     </span>
@@ -68,7 +68,7 @@ export function Logo({ className, markOnly, href = "/", size = "md" }: LogoProps
   return (
     <Link
       href={href}
-      aria-label="BWG-Learning — página inicial"
+      aria-label="Rumo — página inicial"
       className="rounded-lg focus-visible:outline-offset-4"
     >
       {content}

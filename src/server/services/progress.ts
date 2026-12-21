@@ -230,10 +230,10 @@ export async function openLesson(session: AuthSession, lessonId: string): Promis
 // ─── Complete lesson ────────────────────────────────────────────────────────
 const CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"; // no 0/O/1/I
 
-/** Public verification code, e.g. BWG-7K3M-Q9XA (~40 bits of entropy from crypto RNG). */
+/** Public verification code, e.g. RUMO-7K3M-Q9XA (~40 bits of entropy from crypto RNG). */
 export function generateCertificateCode(): string {
   const part = () => Array.from({ length: 4 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join("");
-  return `BWG-${part()}-${part()}`;
+  return `RUMO-${part()}-${part()}`;
 }
 
 export type CompleteResult = {

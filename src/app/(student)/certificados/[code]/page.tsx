@@ -15,11 +15,11 @@ import { getCertificateByCode } from "@/server/services/progress";
 export const instant = false;
 
 /**
- * Shape check only (BWG-XXXX-XXXX, case-insensitive): the parameterized DB
+ * Shape check only (RUMO-XXXX-XXXX, case-insensitive): the parameterized DB
  * lookup is the real gate. The seed historically emitted base-36 codes
  * (0/O/1/I included); new codes use a Crockford-ish alphabet, so both pass.
  */
-const CODE_RE = /^BWG-[A-Z0-9]{4}-[A-Z0-9]{4}$/i;
+const CODE_RE = /^RUMO-[A-Z0-9]{4}-[A-Z0-9]{4}$/i;
 
 export async function generateMetadata({ params }: PageProps<"/certificados/[code]">): Promise<Metadata> {
   const { code } = await params;
@@ -82,7 +82,7 @@ export default async function CertificatePage({ params }: PageProps<"/certificad
                 <p className="text-[11px] font-medium tracking-[0.18em] text-white/75 uppercase">
                   Certificado de conclusão
                 </p>
-                <p className="text-sm font-semibold">BWG-Learning</p>
+                <p className="text-sm font-semibold">Rumo</p>
               </div>
             </div>
             <LogoMark className="relative size-8" />

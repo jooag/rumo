@@ -16,12 +16,12 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    template: "%s · BWG-Learning",
-    default: "BWG-Learning — Flow, Focus e Mastery",
+    template: "%s · Rumo",
+    default: "Rumo — do Flow ao Mastery",
   },
   description:
     "Plataforma de cursos em trilhas: comece no Flow, aprofunde no Focus e conquiste o Mastery. Com tutor de IA que responde a partir das aulas.",
-  applicationName: "BWG-Learning",
+  applicationName: "Rumo",
 };
 
 export const viewport: Viewport = {

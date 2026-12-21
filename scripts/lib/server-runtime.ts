@@ -13,10 +13,10 @@ import { spawnSync } from "node:child_process";
 const FLAG = "--conditions=react-server";
 
 export function reexecWithReactServer(): boolean {
-  if (process.execArgv.includes(FLAG) || process.env.BWG_REACT_SERVER === "1") return false;
+  if (process.execArgv.includes(FLAG) || process.env.RUMO_REACT_SERVER === "1") return false;
   const child = spawnSync(process.execPath, [...process.execArgv, FLAG, ...process.argv.slice(1)], {
     stdio: "inherit",
-    env: { ...process.env, BWG_REACT_SERVER: "1" },
+    env: { ...process.env, RUMO_REACT_SERVER: "1" },
   });
   process.exitCode = child.status ?? 1;
   return true;

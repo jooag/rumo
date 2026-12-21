@@ -255,7 +255,7 @@ describe("enroll → open → complete → certificate", () => {
     expect(res.status).toBe(200);
     body = await res.json();
     expect(body).toMatchObject({ lessonsCompleted: 2, lessonCount: 2, percent: 100, courseCompleted: true });
-    expect(body.certificateCode).toMatch(/^BWG-/);
+    expect(body.certificateCode).toMatch(/^RUMO-/);
     const code = body.certificateCode!;
 
     // enrollments.completed_at was set exactly once.
@@ -282,7 +282,7 @@ describe("enroll → open → complete → certificate", () => {
     const { getCertificateByCode } = await import("@/server/services/progress");
     const view = await getCertificateByCode(code.toLowerCase());
     expect(view).toMatchObject({ code, courseSlug: SLUG, studentName: STUDENT.name, lessonCount: 2 });
-    expect(await getCertificateByCode("BWG-XXXX-XXXX")).toBeNull();
+    expect(await getCertificateByCode("RUMO-XXXX-XXXX")).toBeNull();
   });
 
   it("course detail now reports completion and progress, and me/progress reflects it", async () => {

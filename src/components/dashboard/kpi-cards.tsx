@@ -87,7 +87,7 @@ export function KpiCards({ kpis }: { kpis: DashboardKpis }) {
                 <Icon className="size-4" aria-hidden="true" />
               </span>
             </div>
-            <p className="mt-2 font-mono text-2xl font-semibold tracking-tight tabular-nums md:text-3xl">
+            <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums md:text-3xl">
               {value}
             </p>
             <div className="mt-auto space-y-0.5 pt-2 text-xs">
@@ -95,7 +95,7 @@ export function KpiCards({ kpis }: { kpis: DashboardKpis }) {
                 <p className="flex flex-wrap items-center gap-x-1">
                   <span className={cn("inline-flex items-center gap-0.5 font-medium", trend.className)}>
                     <TrendIcon className="size-3.5" aria-hidden="true" />
-                    <span className="font-mono tabular-nums">{delta.label}</span>
+                    <span className="tabular-nums">{delta.label}</span>
                   </span>
                   <span className="text-muted-foreground">{delta.period}</span>
                 </p>

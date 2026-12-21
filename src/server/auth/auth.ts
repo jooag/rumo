@@ -38,7 +38,7 @@ function authLimitKey(path: string, headers: Headers | undefined, body: unknown)
 }
 
 export const auth = betterAuth({
-  appName: "BWG-Learning",
+  appName: "Rumo",
   baseURL: env.BETTER_AUTH_URL,
   secret: env.BETTER_AUTH_SECRET,
   database: drizzleAdapter(db, {

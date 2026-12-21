@@ -50,7 +50,7 @@ export function TrackDonut({ data }: { data: TrackEnrollments[] }) {
         />
       </PieChart>
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-        <span className="font-mono text-2xl font-semibold tabular-nums">{formatInt(total)}</span>
+        <span className="text-2xl font-semibold tabular-nums">{formatInt(total)}</span>
         <span className="text-xs text-muted-foreground">matrículas</span>
       </div>
     </div>

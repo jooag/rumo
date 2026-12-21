@@ -17,12 +17,12 @@ jobs:
       postgres:
         image: postgres:16-alpine
         env:
-          POSTGRES_USER: bwg
-          POSTGRES_PASSWORD: bwg
-          POSTGRES_DB: bwg
+          POSTGRES_USER: rumo
+          POSTGRES_PASSWORD: rumo
+          POSTGRES_DB: rumo
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U bwg -d bwg"
+          --health-cmd "pg_isready -U rumo -d rumo"
           --health-interval 5s --health-timeout 3s --health-retries 10
       redis:
         image: redis:7-alpine
@@ -32,7 +32,7 @@ jobs:
           --health-interval 5s --health-timeout 3s --health-retries 10
 
     env:
-      DATABASE_URL: postgres://bwg:bwg@localhost:5432/bwg
+      DATABASE_URL: postgres://rumo:rumo@localhost:5432/rumo
       REDIS_URL: redis://localhost:6379
       BETTER_AUTH_URL: http://localhost:3000
       NEXT_TELEMETRY_DISABLED: "1"

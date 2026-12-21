@@ -126,7 +126,7 @@ async function main() {
     type U = typeof schema.user.$inferInsert;
     const admin: U = {
       id: randomUUID(),
-      name: "Admin BWG",
+      name: "Admin Rumo",
       email: "admin@exemplo.com",
       emailVerified: true,
       role: "admin",
@@ -308,7 +308,7 @@ async function main() {
         const completedAt = completedAll ? new Date(lastCompletedAt) : null;
         enrollments.push({ id: enrollmentId, userId: s.id, courseId: c.id, enrolledAt: new Date(enrolledAt), completedAt });
         if (completedAt) {
-          const code = `BWG-${Math.floor(rand() * 36 ** 4).toString(36).padStart(4, "0")}-${Math.floor(rand() * 36 ** 4).toString(36).padStart(4, "0")}`.toUpperCase();
+          const code = `RUMO-${Math.floor(rand() * 36 ** 4).toString(36).padStart(4, "0")}-${Math.floor(rand() * 36 ** 4).toString(36).padStart(4, "0")}`.toUpperCase();
           certificates.push({ id: randomUUID(), enrollmentId, code, issuedAt: completedAt });
         }
       }
