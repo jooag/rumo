@@ -916,11 +916,11 @@ describe("demo guests: total question cap", () => {
     const res = await post({ message: "mais uma?" });
     expect(res.status).toBe(429);
     expect(await res.json()).toMatchObject({
-      error: { code: "DEMO_TUTOR_LIMIT", message: "Limite de perguntas da demonstração atingido." },
+      error: { code: "DEMO_TUTOR_LIMIT", message: "Você usou as 15 perguntas desta demonstração. O resto da plataforma continua liberado para explorar." },
     });
     reqLocale.current = "en";
     expect(await (await post({ message: "one more?" })).json()).toMatchObject({
-      error: { code: "DEMO_TUTOR_LIMIT", message: "Demo question limit reached." },
+      error: { code: "DEMO_TUTOR_LIMIT", message: "You've used the 15 questions in this demo. The rest of the platform is still open to explore." },
     });
   });
 

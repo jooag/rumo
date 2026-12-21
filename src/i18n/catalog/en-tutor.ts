@@ -19,7 +19,8 @@ const en: Record<string, string> = {
   "A pergunta pode ter no máximo {max} caracteres.": "Questions can be at most {max} characters.",
   "Você atingiu o limite de {limit} perguntas por hora. Tente de novo em {minutes} min.":
     "You've reached the limit of {limit} questions per hour. Try again in {minutes} min.",
-  "Limite de perguntas da demonstração atingido.": "Demo question limit reached.",
+  "Você usou as {n} perguntas desta demonstração. O resto da plataforma continua liberado para explorar.":
+    "You've used the {n} questions in this demo. The rest of the platform is still open to explore.",
   "Não consegui salvar a conversa. Tente novamente.": "I couldn't save the conversation. Please try again.",
   "Não consegui responder agora.": "I couldn't answer right now.",
 

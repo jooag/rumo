@@ -1,12 +1,14 @@
 "use client";
 
-import { GraduationCap, Loader2, ShieldCheck, Sparkles } from "lucide-react";
+import { AlertCircle, Clock, GraduationCap, Loader2, ShieldCheck, Sparkles } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n/client";
+import { cn } from "@/lib/utils";
 
 type Role = "student" | "admin";
+type Notice = { kind: "limit"; retryMin: number } | { kind: "error"; message: string };
 
 /**
  * One-click demo: creates a private guest account (POST /api/v1/demo/guest)
@@ -15,24 +17,30 @@ type Role = "student" | "admin";
 export function DemoAccess() {
   const t = useT();
   const [pending, setPending] = useState<Role | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
 
   async function explore(role: Role) {
     setPending(role);
-    setError(null);
+    setNotice(null);
     try {
       const res = await fetch("/api/v1/demo/guest", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ role }),
       });
+      if (res.status === 429) {
+        const seconds = Number(res.headers.get("Retry-After")) || 3600;
+        setPending(null);
+        setNotice({ kind: "limit", retryMin: Math.max(1, Math.ceil(seconds / 60)) });
+        return;
+      }
       const data = (await res.json().catch(() => null)) as { redirect?: string; error?: { message?: string } } | null;
-      if (!res.ok || !data?.redirect) throw new Error(data?.error?.message ?? t("Não foi possível iniciar a demonstração. Tente novamente."));
+      if (!res.ok || !data?.redirect) throw new Error(data?.error?.message ?? "Não foi possível iniciar a demonstração. Tente novamente.");
       // Full page load: the new identity starts with fresh client state (see use-sign-out.ts).
       window.location.replace(data.redirect);
     } catch (e) {
       setPending(null);
-      setError(t((e as Error).message));
+      setNotice({ kind: "error", message: (e as Error).message });
     }
   }
 
@@ -71,10 +79,36 @@ export function DemoAccess() {
           {t("Explorar como admin")}
         </Button>
       </div>
-      {error && (
-        <p role="alert" className="mt-3 text-sm font-medium text-destructive">
-          {error}
-        </p>
+      {notice && (
+        <div
+          role="alert"
+          className={cn(
+            "mt-3 flex items-start gap-2.5 rounded-xl border px-3 py-2.5 text-sm",
+            notice.kind === "limit"
+              ? "border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200"
+              : "border-destructive/30 bg-destructive/10 text-destructive",
+          )}
+        >
+          {notice.kind === "limit" ? (
+            <Clock className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          ) : (
+            <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          )}
+          <div className="min-w-0">
+            {notice.kind === "limit" ? (
+              <>
+                <p className="font-medium">{t("Muitas demonstrações foram abertas a partir desta rede.")}</p>
+                <p className="mt-0.5 text-xs opacity-80">
+                  {notice.retryMin >= 60
+                    ? t("Tente de novo em cerca de 1 hora, ou entre com uma conta acima.")
+                    : t("Tente de novo em cerca de {min} min, ou entre com uma conta acima.", { min: notice.retryMin })}
+                </p>
+              </>
+            ) : (
+              <p className="font-medium">{t(notice.message)}</p>
+            )}
+          </div>
+        </div>
       )}
     </section>
   );

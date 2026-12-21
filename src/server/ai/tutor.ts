@@ -518,7 +518,7 @@ async function assertGuestQuota(session: AuthSession): Promise<void> {
     .from(tutorMessages)
     .where(and(eq(tutorMessages.userId, session.user.id), eq(tutorMessages.role, "user")));
   if ((row?.n ?? 0) >= GUEST_TUTOR_QUESTION_CAP) {
-    throw new TutorError(429, "DEMO_TUTOR_LIMIT", "Limite de perguntas da demonstração atingido.");
+    throw new TutorError(429, "DEMO_TUTOR_LIMIT", "Você usou as {n} perguntas desta demonstração. O resto da plataforma continua liberado para explorar.", undefined, { n: GUEST_TUTOR_QUESTION_CAP });
   }
 }
 
