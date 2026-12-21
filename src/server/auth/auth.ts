@@ -20,10 +20,15 @@ const AUTH_LIMITS: Record<string, { limit: number; windowSeconds: number }> = {
   "/sign-up/email": { limit: 3, windowSeconds: 600 },
 };
 
-/** First hop of X-Forwarded-For (set by the reverse proxy), else "local". */
+/**
+ * Client IP for rate limiting. Only `X-Real-IP` is trusted: in production Caddy
+ * always overwrites it with the real visitor IP (taken from Cloudflare's
+ * CF-Connecting-IP, accepted only from Cloudflare's ranges). `X-Forwarded-For`
+ * is NOT used because Cloudflare appends to a client-supplied value, so its
+ * first hop can be spoofed to dodge the limit. Locally there is no proxy: "local".
+ */
 function clientIp(headers: Headers | undefined): string {
-  const xff = headers?.get("x-forwarded-for");
-  return xff?.split(",")[0]?.trim() || headers?.get("x-real-ip") || "local";
+  return headers?.get("x-real-ip")?.trim() || "local";
 }
 
 function authLimitKey(path: string, headers: Headers | undefined, body: unknown): string {
@@ -124,6 +129,8 @@ export const auth = betterAuth({
     },
   },
   advanced: {
+    // Same trust rule for Better Auth's built-in limiter (see clientIp above).
+    ipAddress: { ipAddressHeaders: ["x-real-ip"] },
     useSecureCookies: isProd,
     defaultCookieAttributes: {
       httpOnly: true,
